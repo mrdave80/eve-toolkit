@@ -18,7 +18,7 @@ async function locate(id, charId) {
   if (id >= 30000000 && id < 33000000) { const s = sde.ready() && sde.system(id); v = { systemId: id, name: s ? s.name + ' (in space)' : null, at: Date.now() }; }
   else if (id >= 60000000 && id < 64000000) { const s = await esi.safe(() => esi.get(`/universe/stations/${id}/`)); if (esi.ok(s)) v = { systemId: s.system_id, name: s.name, at: Date.now() }; }
   else if (id >= 1e12) { const s = await esi.safe(() => esi.get(`/universe/structures/${id}/`, charId)); if (esi.ok(s)) v = { systemId: s.solar_system_id, name: s.name, structure: true, at: Date.now() }; }
-  c[id] = v; store.save();
+  c[id] = v; store.save('locSystems');
   return v;
 }
 

@@ -39,7 +39,7 @@ function reset() { pilots.clear(); startedAt = Date.now(); return snapshot(); }
 function tick(dir) {
   if (!on) return false;
   let files = [];
-  try { files = fs.readdirSync(dir).filter(f => f.endsWith('.txt')); } catch { return false; }
+  try { files = require('./logdir').recent(dir, 3 * 3600000, 10000); } catch { return false; }
   const recent = Date.now() - 3 * 3600000;
   let changed = false;
   for (const f of files) {

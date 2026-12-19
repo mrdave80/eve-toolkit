@@ -50,7 +50,7 @@ async function systemInfo(id) {
       region: reg.name, regionId: con.region_id, constellation: con.name, gates
     };
     data.whSystems[id] = info;
-    store.save();
+    store.save('whSystems');
     return info;
   })();
   inflight.set(id, p);

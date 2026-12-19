@@ -1,5 +1,11 @@
 # Changelog
 
+## Next release
+
+- Smoother: Intel Watch, the combat log, live mining and the achievements scan no longer read every file in EVE's log folders every second or two. They skip old logs by the date in the file name, so the app stays quick with years of logs. The combat log only updates the window when something changes, and big caches (locations, wormhole systems, skill info) are saved in their own files instead of with your settings.
+- Tool tabs: groups with lots of tools show the ones you use most and put the rest under **More**.
+- Tool forms remember what you typed, between pages and after a restart, and Enter in a box runs the form.
+
 ## 1.16.0
 
 - JF Courier (Tools → Navigation): what to charge for a jump freighter contract from the fuel there and back, your fee per jump and a share of the collateral, and public courier contracts that start and end near the same systems, compared with your price.

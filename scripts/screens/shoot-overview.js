@@ -157,6 +157,7 @@ const SHOTS = [
   ['FM-pitemplates', `state.toolsTab='t-pitpl'; go('tools')`],
   ['FN-corpfinder', `cfState.out=null; cfState.place='Black Rise'; state.toolsTab='t-corpfind'; go('tools')`, `(async()=>{await new Promise(r=>setTimeout(r,300)); document.getElementById('cf-go').click();})()`],
   ['FO-combatsim', `simState.out=null; simState.a.eft='[Vagabond, Kiting Vagabond]'; simState.b.eft='[Hurricane, Brawling Hurricane]'; state.toolsTab='t-sim'; go('tools')`, `(async()=>{await new Promise(r=>setTimeout(r,400)); document.getElementById('sm-go').click(); await new Promise(r=>setTimeout(r,500)); document.getElementById('sm-out').scrollIntoView();})()`],
+  ['FP-tool-more', `localStorage.setItem('toolUse', JSON.stringify({'t-jump':9,'t-jfcourier':5,'t-route':4})); state.toolsTab='t-jump'; go('tools')`, `(async()=>{await new Promise(r=>setTimeout(r,500)); document.querySelector('[data-tmore]').click();})()`],
   ['ER-explore', `state.toolsTab='t-explore'; go('tools')`],
   ['ES-likely-fits', `go('dashboard')`, `openPilotCard('Hostile')`, `(async()=>{await new Promise(r=>setTimeout(r,600)); document.querySelector('#pop-lfits')?.scrollIntoView();})()`],
   ['ET-fit-hit', `closeModal(); fitState.text='[Ishtar, Sentry Ishtar]'; fitState.data=null; state.toolsTab='t-fit'; go('tools')`, `(async()=>{document.getElementById('ft-go').click(); await new Promise(r=>setTimeout(r,800)); document.getElementById('ft-hit')?.scrollIntoView();})()`],

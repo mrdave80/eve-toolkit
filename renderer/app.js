@@ -115,7 +115,42 @@ const groupOf = tab => GROUPS.find(g => g[1].some(t => t[0] === tab)) || GROUPS[
 
 
 const content = () => $('#content');
-const setContent = h => { content().innerHTML = String(h); };
+const setContent = h => { content().innerHTML = String(h); if (typeof restoreForm === 'function') restoreForm(); };
+
+/* Tool forms remember what you typed, between pages and after a restart, and Enter runs the form. */
+const formKey = () => (state.view === 'tools' ? 'form:' + (state.toolsTab || '') : null);
+function restoreForm() {
+  const k = formKey(); if (!k) return;
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(k) || 'null'); } catch {}
+  if (!saved) return;
+  for (const el of content().querySelectorAll('.ind-form input[id], .ind-form select[id], .ind-form textarea[id]')) {
+    if (!(el.id in saved) || el.type === 'password' || el.type === 'file') continue;
+    const v = saved[el.id];
+    if (el.type === 'checkbox') { if (el.checked === el.defaultChecked) el.checked = !!v; }
+    else if (el.tagName === 'SELECT') { if (el.selectedIndex === [...el.options].findIndex(o => o.defaultSelected) || el.selectedIndex === 0) { if ([...el.options].some(o => o.value === String(v))) el.value = String(v); } }
+    else if (el.value === el.defaultValue) el.value = String(v);
+  }
+  // Pages that change shape with a select (Corp Finder's region / system / list) need to hear about it
+  for (const el of content().querySelectorAll('.ind-form select[id]')) if (el.value !== ([...el.options].find(o => o.defaultSelected) || el.options[0] || {}).value) el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('change', e => {
+  const el = e.target; const k = formKey();
+  if (!k || !el.id || !el.closest || !el.closest('.ind-form') || el.type === 'password' || el.type === 'file') return;
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch {}
+  const v = el.type === 'checkbox' ? el.checked : el.value;
+  if (typeof v === 'string' && v.length > 20000) return;
+  saved[el.id] = v;
+  try { localStorage.setItem(k, JSON.stringify(saved)); } catch {}
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.altKey) return;
+  const el = e.target;
+  if (!el || el.tagName !== 'INPUT' || ['checkbox', 'radio', 'button', 'submit'].includes(el.type)) return;
+  if (el.closest('.srch-wrap') || el.closest('.modal')) return;
+  const form = el.closest('.ind-form'); if (!form) return;
+  const go = form.querySelector('.btn-primary'); if (!go || go.disabled) return;
+  e.preventDefault(); el.dispatchEvent(new Event('change', { bubbles: true })); go.click();
+});
 
 // ================= Sidebar =================
 
@@ -163,7 +198,18 @@ function renderSidebar() {
 const toolPins = () => { try { return JSON.parse(localStorage.getItem('toolPins') || '[]'); } catch { return []; } };
 const setToolPins = v => { try { localStorage.setItem('toolPins', JSON.stringify(v.slice(0, 12))); } catch {} };
 const toolRecent = () => { try { return JSON.parse(localStorage.getItem('toolRecent') || '[]'); } catch { return []; } };
-function noteToolUse(k) { try { const r = [k, ...toolRecent().filter(x => x !== k)].slice(0, 8); localStorage.setItem('toolRecent', JSON.stringify(r)); } catch {} }
+function noteToolUse(k) { try { const r = [k, ...toolRecent().filter(x => x !== k)].slice(0, 8); localStorage.setItem('toolRecent', JSON.stringify(r)); const u = toolUse(); u[k] = (u[k] || 0) + 1; localStorage.setItem('toolUse', JSON.stringify(u)); } catch {} }
+const toolUse = () => { try { return JSON.parse(localStorage.getItem('toolUse') || '{}'); } catch { return {}; } };
+const TOOL_ROW_MAX = 7;
+/** A group's tool tabs: the ones you use most stay in the row (in their usual order), the rest go under More. */
+function toolRow(items, cur) {
+  if (items.length <= TOOL_ROW_MAX + 1) return { shown: items, more: [] };
+  const use = toolUse();
+  const rank = items.map(([k], i) => ({ k, i, n: use[k] || 0 })).sort((a, b) => b.n - a.n || a.i - b.i);
+  const keep = new Set(rank.slice(0, TOOL_ROW_MAX).map(x => x.k));
+  keep.add(cur);
+  return { shown: items.filter(([k]) => keep.has(k)), more: items.filter(([k]) => !keep.has(k)) };
+}
 
 function renderTopbar() {
   const tabs = $('#tabs');
@@ -189,7 +235,13 @@ function renderTopbar() {
     const pinBtn = `<span style="flex:1"></span><button class="tab tool-pin ${pins.includes(cur) ? 'on' : ''}" data-tpin="${cur}" title="${pins.includes(cur) ? 'Unpin this tool' : 'Pin this tool to ★'}">${pins.includes(cur) ? '★' : '☆'}</button>`;
     sub.innerHTML = showPinned
       ? pins.map(k => `<button class="tab ${cur === k ? 'active' : ''}" data-ttab="${k}" data-tkeep="1">★ ${esc(labelOf(k))}</button>`).join('') + (recent.length ? `<span class="dim" style="align-self:center;font-size:11.5px;margin:0 6px 0 14px">Recent</span>` + recent.map(k => `<button class="tab ${cur === k ? 'active' : ''}" data-ttab="${k}" data-tkeep="1">${esc(labelOf(k))}</button>`).join('') : '') + pinBtn
-      : (() => { const items = g[1].filter(([k]) => typeof toolShown !== 'function' || toolShown(k) || k === cur); return items.length > 1 ? items.map(([k, label]) => `<button class="tab ${cur === k ? 'active' : ''}" data-ttab="${k}">${label}</button>`).join('') : ''; })() + pinBtn;
+      : (() => {
+        const items = g[1].filter(([k]) => typeof toolShown !== 'function' || toolShown(k) || k === cur);
+        if (items.length <= 1) return '';
+        const { shown, more } = toolRow(items, cur);
+        return shown.map(([k, label]) => `<button class="tab ${cur === k ? 'active' : ''}" data-ttab="${k}">${label}</button>`).join('')
+          + (more.length ? `<span class="tool-more"><button class="tab" data-tmore="1">More (${more.length}) ▾</button><div class="tool-more-menu" hidden>${more.map(([k, label]) => `<button class="tab" data-ttab="${k}">${label}</button>`).join('')}</div></span>` : '');
+      })() + pinBtn;
   } else if (state.view === 'corp') {
     const dirs = (corpState.directors || []);
     crumb.innerHTML = dirs.length > 1
@@ -1093,6 +1145,9 @@ document.addEventListener('click', e => {
   if (tpinned) { state.toolsPinned = true; const p = toolPins(); if (p.length && !p.includes(state.toolsTab)) state.toolsTab = p[0]; go('tools'); return; }
   const tpin = t.closest('[data-tpin]');
   if (tpin) { const k = tpin.dataset.tpin; const p = toolPins(); setToolPins(p.includes(k) ? p.filter(x => x !== k) : [...p, k]); renderTopbar(); toast(p.includes(k) ? 'Unpinned' : 'Pinned to ★ in the Tools tabs'); return; }
+  const tmore = t.closest('[data-tmore]');
+  if (tmore) { const m = tmore.parentElement.querySelector('.tool-more-menu'); if (m) { const r = tmore.getBoundingClientRect(); m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.min(r.left, window.innerWidth - 220) + 'px'; m.hidden = !m.hidden; } return; }
+  if (!t.closest('.tool-more')) document.querySelectorAll('.tool-more-menu').forEach(m => { m.hidden = true; });
   const ttab = t.closest('[data-ttab]');
   if (ttab) {
     state.toolsPinned = !!ttab.dataset.tkeep;

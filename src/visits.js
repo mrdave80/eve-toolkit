@@ -95,12 +95,14 @@ async function scan({ recentOnly = false, onProgress } = {}) {
   busy = true;
   try {
     let names;
-    try { names = (await fs.promises.readdir(chatDir())).filter(f => /^Local_\d{8}_\d{6}(_\d+)?\.txt$/i.test(f)); }
+    try { names = (await fs.promises.readdir(chatDir())).filter(f => /^Local_\d{8}_\d{6}(_\d+)?\.txt$/i.test(f)); require('./logdir').forget(chatDir()); }
     catch { throw new Error(`EVE's chat logs weren't found at ${chatDir()}. Set the log folder in Tools → Intel → Settings.`); }
     const since = Date.now() - 2 * 86400000;
     let done = 0, added = 0, files = 0;
     for (const f of names) {
       const full = path.join(chatDir(), f);
+      // A quick look only needs the last two days: skip older sessions by the date in the name, without a disk read
+      if (recentOnly) { const t = require('./logdir').startedAt(f); if (t !== null && t < since - 26 * 3600000) { done++; continue; } }
       let st; try { st = await fs.promises.stat(full); } catch { continue; }
       if (recentOnly && st.mtimeMs < since) continue;
       try { const n = await readFile(full, st); added += n; if (n) files++; } catch { /* locked or unreadable: next time */ }

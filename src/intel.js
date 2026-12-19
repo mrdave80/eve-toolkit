@@ -106,7 +106,7 @@ function tickFiles() {
   const c = cfg();
   const chatDir = path.join(logsRoot(), 'Chatlogs');
   let files = [];
-  try { files = fs.readdirSync(chatDir).filter(f => f.endsWith('.txt')); } catch { listener('intel:status', { ok: false, message: `Chat logs not found at ${chatDir}. Check EVE's log folder in Intel settings.` }); return; }
+  try { files = require('./logdir').recent(chatDir, 24 * 3600000, 10000); } catch { listener('intel:status', { ok: false, message: `Chat logs not found at ${chatDir}. Check EVE's log folder in Intel settings.` }); return; }
   const today = Date.now() - 24 * 3600000;
   const wanted = new Set(c.channels.map(x => x.toLowerCase()));
   for (const f of files) {
@@ -281,8 +281,7 @@ function channelsSeen() {
   try {
     const recent = Date.now() - 14 * 86400000;
     const names = new Set();
-    for (const f of fs.readdirSync(dir)) {
-      if (!f.endsWith('.txt')) continue;
+    for (const f of require('./logdir').recent(dir, 14 * 86400000, 60000)) {
       try { if (fs.statSync(path.join(dir, f)).mtimeMs < recent) continue; } catch { continue; }
       names.add(f.replace(/_\d{8}_\d{6}(_\d+)?\.txt$/, ''));
     }
@@ -311,12 +310,13 @@ function parseCombatLine(line) {
 }
 
 let gameLogWanted = () => false;
+let lastCombatSig = '';
 function tickCombat() {
   const wantCombat = cfg().combat;
   if (!wantCombat && !gameLogWanted()) return;
   const dir = path.join(logsRoot(), 'Gamelogs');
   let files = [];
-  try { files = fs.readdirSync(dir).filter(f => f.endsWith('.txt')); } catch { return; }
+  try { files = require('./logdir').recent(dir, 6 * 3600000, 10000); } catch { return; }
   const recent = Date.now() - 6 * 3600000;
   for (const f of files) {
     const full = path.join(dir, f);
@@ -364,7 +364,9 @@ function tickCombat() {
       totals: c.totals, topTargets: Object.entries(c.targets).sort((a, b) => b[1] - a[1]).slice(0, 5), topWeapons: Object.entries(c.weapons).sort((a, b) => b[1] - a[1]).slice(0, 5),
       last: c.events.slice(-12).reverse().map(e => ({ kind: e.kind, amount: e.amount, other: e.other, weapon: e.weapon, quality: e.quality })) };
   });
-  listener('combat:update', snap);
+  // Only tell the window when something changed: it was sent every 1.5 s even when idle
+  const sig = JSON.stringify(snap);
+  if (sig !== lastCombatSig) { lastCombatSig = sig; listener('combat:update', snap); }
 }
 function resetCombat() { combat.clear(); return true; }
 

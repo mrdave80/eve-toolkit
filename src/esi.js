@@ -320,7 +320,7 @@ async function skillInfo(typeId) {
     group: t.group_id
   };
   data.skillInfo[typeId] = info;
-  store.save();
+  store.save('skillInfo');
   return info;
 }
 
