@@ -444,6 +444,8 @@ const hasLandmarks = () => { try { return need().landmarksRead !== undefined; } 
 /** Agent finder data, or null when the game data predates it. */
 function agentData() { const d = need(); return d.agents && d.agents.length ? { agents: d.agents, stations: d.stations || {}, npcCorps: d.npcCorps || {}, factions: d.factions || {}, divisions: d.divisions || {}, agentTypes: d.agentTypes || {} } : null; }
 /** Every type id whose summary passes fn(type). */
+/** NPC stations per system: Map(systemId -> count). */
+const stationsBySystem = () => { const m = new Map(); for (const [sys] of Object.values(need().stations || {})) if (sys) m.set(Number(sys), (m.get(Number(sys)) || 0) + 1); return m; };
 const typesWhere = fn => Object.keys(need().types).map(id => type(id)).filter(t => t && fn(t));
 const ready = () => !!db;
 
@@ -486,6 +488,6 @@ const hasCerts = () => { try { return !!Object.keys(need().certs || {}).length; 
 module.exports = { masteryFor, certificates, hasCerts, mutasFor, hasMutas, mutaInputs,
   load, update, importZip, info, ready, check, setListener: fn => { onStatus = fn; },
   type, typeIdByName, attrs, fullAttrs, hasFull, usedIn, groupName, planetsIn, hasPlanets, requirements, allRequirements, skillMeta, search, skillsByGroup,
-  blueprintFor, blueprint, inventedFrom, wormholeTypes, reprocess, system, systemIdByName, gates, allSystems, landmarks, hasLandmarks, campaignDefs, charTitle, typesWhere, agentData,
+  blueprintFor, blueprint, inventedFrom, wormholeTypes, reprocess, system, systemIdByName, gates, allSystems, landmarks, hasLandmarks, campaignDefs, charTitle, stationsBySystem, typesWhere, agentData,
   _buildFromZip: buildFromZip, _install: install
 };

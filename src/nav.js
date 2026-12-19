@@ -160,51 +160,189 @@ function cynoOk(id, ship) {
   return true;
 }
 
-function jumpPlan(fromName, toName, { ship = 'Carrier / Dreadnought / FAX', jdc = 5, avoid = [] } = {}) {
-  const from = sde.systemIdByName(fromName), to = sde.systemIdByName(toName);
-  if (!from) throw new Error(`Unknown system "${fromName}".`);
-  if (!to) throw new Error(`Unknown system "${toName}".`);
-  const sh = SHIPS[ship] || SHIPS['Carrier / Dreadnought / FAX'];
-  const range = sh.base * (1 + 0.2 * jdc);
-  const av = new Set(avoid.map(n => sde.systemIdByName(n)).filter(Boolean));
-  if (!cynoOk(to, ship)) throw new Error(`${toName} can't be jumped into (high-sec, J-space or Pochven).`);
-  // Candidate systems: all cyno-able k-space systems
-  const all = Object.keys(sde.allSystems()).map(Number).filter(id => (cynoOk(id, ship) && !av.has(id)) || id === from);
-  const pos = new Map(all.map(id => [id, sde.system(id).pos]));
-  const R = range * LY, R2 = R * R;
-  // BFS on jumps, tie-break by total distance
-  const prev = new Map([[from, null]]), dist = new Map([[from, 0]]);
-  let frontier = [from];
-  while (frontier.length && !prev.has(to)) {
+// ---------- Jump hulls, fuel and pilot skills ----------
+
+const ISOTOPES = { 16274: 'Helium Isotopes', 17887: 'Oxygen Isotopes', 17888: 'Nitrogen Isotopes', 17889: 'Hydrogen Isotopes' };
+const FATIGUE_LIGHT = /^(Jump Freighter|Capital Industrial Ship)$/i;   // 90% less fatigue from distance
+let hullCache = null;
+/** Every published ship with a jump drive, from the game data: range, isotope and fuel per light-year. */
+function jumpHulls() {
+  if (hullCache) return hullCache;
+  const out = [];
+  for (const t of sde.typesWhere(x => x.categoryId === 6 && x.published)) {
+    const a = sde.fullAttrs(t.id); if (!a) return [];
+    const v = k => { const x = a.find(y => y.key === k); return x ? x.value : null; };
+    const range = v('jumpDriveRange'), fuelType = v('jumpDriveConsumptionType'), perLy = v('jumpDriveConsumptionAmount');
+    if (!range || !perLy) continue;
+    out.push({ id: t.id, name: t.name, group: t.group, range, fuelType: fuelType || null, fuel: ISOTOPES[fuelType] || ((sde.type(fuelType) || {}).name) || 'Isotopes', perLy,
+      jf: /^Jump Freighter$/i.test(t.group), fatigue: FATIGUE_LIGHT.test(t.group) ? 0.1 : 1 });
+  }
+  const rank = h => h.jf ? 0 : /Black Ops/i.test(h.group) ? 2 : /Capital Industrial/i.test(h.group) ? 1 : 3;
+  hullCache = out.sort((x, y) => rank(x) - rank(y) || x.group.localeCompare(y.group) || x.name.localeCompare(y.name));
+  return hullCache;
+}
+
+/** A pilot's jump skills (by name, so ids don't matter) and the hull they're sitting in. */
+async function pilotJumpInfo(charId) {
+  const lv = { jdc: 0, jfc: 0, jf: 0 };
+  const [sk, ship] = await Promise.all([safe(() => get(`/characters/${charId}/skills/`, charId)), safe(() => get(`/characters/${charId}/ship/`, charId))]);
+  if (ok(sk)) {
+    const want = { jdc: 'Jump Drive Calibration', jfc: 'Jump Fuel Conservation', jf: 'Jump Freighters' };
+    for (const [k, n] of Object.entries(want)) { const id = sde.typeIdByName(n); const x = (sk.skills || []).find(y => y.skill_id === id); lv[k] = x ? x.active_skill_level : 0; }
+  }
+  return { ...lv, skillsKnown: ok(sk), shipTypeId: ok(ship) ? ship.ship_type_id : null };
+}
+
+let stationCount = null;
+function dockable(id) {
+  if (!stationCount) { try { stationCount = sde.stationsBySystem(); } catch { stationCount = new Map(); } }
+  return stationCount.get(id) || 0;
+}
+
+/** Systems reachable by gate from a start, up to max gates, passing only through the allowed security (hs, or hs and ls). */
+function gateReach(start, max, sec) {
+  const out = new Map([[start, { gates: 0, prev: null }]]);
+  if (!max) return out;
+  const allowed = id => { const c = secClass(id); return c === 'hs' || (sec === 'hsls' && c === 'ls'); };
+  let frontier = [start];
+  for (let d = 1; d <= max && frontier.length; d++) {
     const next = [];
-    for (const u of frontier) {
-      const p = pos.get(u);
-      for (const v of all) {
-        if (prev.has(v)) continue;
-        const q = pos.get(v);
-        const dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 <= R2) { prev.set(v, u); dist.set(v, dist.get(u) + Math.sqrt(d2) / LY); next.push(v); }
-      }
+    for (const u of frontier) for (const v of sde.gates(u)) {
+      if (out.has(v)) continue;
+      // A system outside the allowed security can still be the first or last stop (where you jump from or to), but the gate route doesn't go on through it
+      out.set(v, { gates: d, prev: u }); if (allowed(v)) next.push(v);
     }
     frontier = next;
   }
-  if (!prev.has(to)) throw new Error(`Out of range: no chain of jumps within ${range.toFixed(2)} LY reaches ${toName}.`);
-  const path = [];
-  for (let cur = to; cur !== null; cur = prev.get(cur)) path.unshift(cur);
-  // Fatigue estimate: reactivation = max(1 + d, fatigue/10) min; fatigue = max(fatigue, 10) × (1 + d), capped at 5h
-  let fatigue = 0, totalWait = 0;
+  return out;
+}
+
+const WEIGHTS = { fewest: { J: 1000, G: 25, LY: 1, dock: 120 }, balanced: { J: 100, G: 12, LY: 6, dock: 40 }, fuel: { J: 30, G: 4, LY: 40, dock: 25 } };
+
+/**
+ * Plan a jump route.
+ * o: { ship (class name) or hullId, jdc, jfc, jf (skill levels), charId (use this pilot's skills and hull), avoid [names],
+ *      mode 'fewest'|'balanced'|'fuel', dock 'prefer'|'only'|'any', gates (max gate jumps at each end, 0-15), gateSec 'hs'|'hsls', avoidKills }
+ */
+async function jumpPlan(fromName, toName, o = {}) {
+  const from = typeof fromName === 'number' ? fromName : sde.systemIdByName(fromName), to = typeof toName === 'number' ? toName : sde.systemIdByName(toName);
+  if (!from) throw new Error(`Unknown system "${fromName}".`);
+  if (!to) throw new Error(`Unknown system "${toName}".`);
+  // Skills and hull: the pilot's own when one is picked, else what was typed
+  let jdc = Number(o.jdc ?? 5), jfc = Number(o.jfc ?? 4), jfs = Number(o.jf ?? 4), pilot = null;
+  const hulls = jumpHulls();
+  let hull = o.hullId ? hulls.find(h => h.id === Number(o.hullId)) : null;
+  if (o.charId) {
+    const p = await pilotJumpInfo(Number(o.charId));
+    if (p.skillsKnown) { jdc = p.jdc; jfc = p.jfc; jfs = p.jf; }
+    if (!hull && p.shipTypeId) hull = hulls.find(h => h.id === p.shipTypeId) || null;
+    pilot = { skillsKnown: p.skillsKnown, inHull: p.shipTypeId ? (sde.type(p.shipTypeId) || {}).name : null };
+  }
+  const cls = SHIPS[o.ship] || null;
+  if (!hull && !cls && hulls.length) hull = hulls.find(h => h.jf) || hulls[0];
+  const base = hull ? hull.range : (cls || SHIPS['Carrier / Dreadnought / FAX']).base;
+  const fatigueF = hull ? hull.fatigue : (cls || SHIPS['Carrier / Dreadnought / FAX']).fatigue;
+  const range = base * (1 + 0.2 * jdc);
+  const fuelMult = (1 - 0.1 * jfc) * (hull && hull.jf ? 1 - 0.1 * jfs : 1);
+  const fuelFor = ly => hull ? Math.ceil(hull.perLy * ly * fuelMult) : 0;
+
+  const W = WEIGHTS[o.mode] || WEIGHTS.balanced;
+  const dockMode = ['prefer', 'only', 'any'].includes(o.dock) ? o.dock : 'prefer';
+  const maxGates = Math.max(0, Math.min(15, Math.round(Number(o.gates) || 0)));
+  const av = new Set((o.avoid || []).map(n => typeof n === 'number' ? n : sde.systemIdByName(n)).filter(Boolean));
+  let kills = new Map();
+  const k = await safe(() => get('/universe/system_kills/'));
+  if (ok(k)) kills = new Map(k.map(x => [x.system_id, x.ship_kills + x.pod_kills]));
+  const killMin = Math.max(0, Number(o.avoidKills) || 0);
+  if (killMin) for (const [id, n] of kills) if (n >= killMin && id !== from && id !== to) av.add(id);
+
+  const starts = gateReach(from, maxGates, o.gateSec);
+  const ends = gateReach(to, maxGates, o.gateSec);
+  for (const id of av) { if (id !== from) starts.delete(id); if (id !== to) ends.delete(id); }
+  const targets = new Map([...ends].filter(([id]) => cynoOk(id)).map(([id, e]) => [id, e.gates]));
+  if (!targets.size) throw new Error(`${sde.system(to).name} can't be jumped into (high-sec, J-space or Pochven)${maxGates ? `, and there's no low-sec within ${maxGates} gates to jump to` : '. Allow a few gates at the end to jump to low-sec nearby'}.`);
+
+  // Nodes: every cyno-able system plus the gate starts
+  const ids = [...new Set([...Object.keys(sde.allSystems()).map(Number).filter(id => cynoOk(id) && !av.has(id)), ...starts.keys()])];
+  const idx = new Map(ids.map((id, i) => [id, i]));
+  const n = ids.length, X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n);
+  ids.forEach((id, i) => { const p = sde.system(id).pos; X[i] = p[0] / LY; Y[i] = p[1] / LY; Z[i] = p[2] / LY; });
+  const canLand = ids.map(id => cynoOk(id) && !av.has(id));
+  const dock = ids.map(id => dockable(id) > 0);
+  const isTarget = ids.map(id => targets.has(id));
+  const cost = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+  const heap = [];
+  const push = x => { heap.push(x); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  for (const [id, st] of starts) { const i = idx.get(id); if (i === undefined) continue; cost[i] = st.gates * W.G; push([cost[i], i]); }
+  const R2 = range * range;
+  let best = Infinity, bestEnd = -1;
+  const pen = i => (dockMode !== 'any' && !dock[i] ? W.dock : 0);
+  while (heap.length) {
+    const [c, u] = pop();
+    if (done[u] || c > cost[u]) continue;
+    done[u] = 1;
+    if (c >= best) break;
+    if (isTarget[u] && prev[u] !== -1) {
+      const total = c - pen(u) + targets.get(ids[u]) * W.G;
+      if (total < best) { best = total; bestEnd = u; }
+    }
+    for (let v = 0; v < n; v++) {
+      if (done[v] || !canLand[v]) continue;
+      const dx = X[u] - X[v], dy = Y[u] - Y[v], dz = Z[u] - Z[v], d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > R2 || d2 === 0) continue;
+      if (dockMode === 'only' && !dock[v] && !isTarget[v]) continue;
+      const nc = c + W.J + Math.sqrt(d2) * W.LY + pen(v);
+      if (nc < cost[v]) { cost[v] = nc; prev[v] = u; push([nc, v]); }
+    }
+  }
+  if (bestEnd < 0) throw new Error(`Out of range: no chain of jumps within ${range.toFixed(2)} LY reaches ${sde.system(to).name}${dockMode === 'only' ? ' through systems with a station. Try allowing stops without one' : ''}${maxGates ? '' : '. Allowing a few gates at either end may help'}.`);
+
+  // Build the legs: gates out, jumps, gates in
+  const chain = []; for (let i = bestEnd; i !== -1; i = prev[i]) chain.unshift(ids[i]);
+  const gatePath = (reach, endId) => { const p = []; for (let c = endId; c !== null && c !== undefined; c = (reach.get(c) || {}).prev) p.unshift(c); return p; };
+  const sys = id => sde.system(id);
+  const legInfo = id => { const s = sys(id); return { toId: id, to: s.name, security: s.security, region: s.region, stations: dockable(id), kills: kills.get(id) || 0 }; };
   const legs = [];
-  for (let i = 1; i < path.length; i++) {
-    const d = distLy(path[i - 1], path[i]);
-    const eff = d * sh.fatigue;
+  const out1 = gatePath(starts, chain[0]);
+  for (let i = 1; i < out1.length; i++) legs.push({ kind: 'gate', from: sys(out1[i - 1]).name, ...legInfo(out1[i]) });
+  let fatigue = 0, wait = 0, fuel = 0, totalLy = 0, jumps = 0, undock = 0;
+  for (let i = 1; i < chain.length; i++) {
+    const d = distLy(chain[i - 1], chain[i]); const eff = d * fatigueF;
     const reactivation = Math.max(1 + eff, fatigue / 10);
     fatigue = Math.min(300, Math.max(fatigue, 10) * (1 + eff));
-    if (i > 1) totalWait += reactivation;
-    const s = sde.system(path[i]);
-    legs.push({ from: sde.system(path[i - 1]).name, to: s.name, toId: path[i], region: s.region, security: s.security, ly: d, reactivationMin: reactivation, fatigueMin: fatigue });
+    if (jumps) wait += reactivation;
+    const f = fuelFor(d); fuel += f; totalLy += d; jumps++;
+    const info = legInfo(chain[i]);
+    const last = i === chain.length - 1;
+    if (!last && !info.stations) undock++;
+    legs.push({ kind: 'jump', from: sys(chain[i - 1]).name, ...info, ly: d, fuel: f, reactivationMin: reactivation, fatigueMin: fatigue, midpoint: !last });
   }
-  return { ship, jdc, range, from: sde.system(from).name, to: sde.system(to).name, jumps: legs.length, legs, totalLy: legs.reduce((n, l) => n + l.ly, 0), finalFatigueMin: fatigue, waitMin: totalWait, ships: Object.keys(SHIPS) };
+  const back = gatePath(ends, chain[chain.length - 1]).reverse();   // target … destination
+  for (let i = 1; i < back.length; i++) legs.push({ kind: 'gate', from: sys(back[i - 1]).name, ...legInfo(back[i]) });
+  const gates = legs.filter(l => l.kind === 'gate').length;
+
+  let price = null;
+  if (hull && hull.fuelType) { try { const pr = await require('./market').prices([hull.fuelType], 'Jita'); const p = pr[hull.fuelType] || {}; price = p.sell || p.avg || null; } catch {} }
+  const isoVol = hull && hull.fuelType ? ((sde.type(hull.fuelType) || {}).volume || 0.03) : 0;
+  return {
+    ship: hull ? hull.name : o.ship, hullId: hull ? hull.id : null, group: hull ? hull.group : null, jdc, jfc, jf: jfs, pilot, range, mode: o.mode || 'balanced', dock: dockMode, maxGates,
+    from: sys(from).name, to: sys(to).name, jumps, gates, legs, totalLy, finalFatigueMin: fatigue, waitMin: wait, undockedStops: undock,
+    fuel: hull ? { typeId: hull.fuelType, name: hull.fuel, total: fuel, perLyBase: hull.perLy, mult: fuelMult, price, cost: price ? price * fuel : null, volume: fuel * isoVol, roundTrip: fuel * 2 } : null,
+    waypoints: [...(out1.length > 1 ? [out1[out1.length - 1]] : []), ...chain.slice(1), ...(back.length > 1 ? [back[back.length - 1]] : [])],
+    cynos: chain.slice(1).map(id => sys(id).name),
+    ships: Object.keys(SHIPS)
+  };
+}
+
+/** The same route without gates, to show what the gates saved. */
+async function jumpCompare(fromName, toName, o = {}) {
+  const main = await jumpPlan(fromName, toName, o);
+  if (main.maxGates && main.gates) {
+    try { const plain = await jumpPlan(fromName, toName, { ...o, gates: 0 }); main.withoutGates = { jumps: plain.jumps, fuel: plain.fuel ? plain.fuel.total : null, ly: plain.totalLy }; }
+    catch (e) { main.withoutGates = { error: e.message }; }
+  }
+  return main;
 }
 
 function systemsInRange(name, ly) {
@@ -239,4 +377,4 @@ async function universe() {
   };
 }
 
-module.exports = { route, jumpsFrom, jumpPlan, systemsInRange, universe, theraConnections, SHIPS, secClass };
+module.exports = { route, jumpsFrom, jumpPlan, jumpCompare, jumpHulls, pilotJumpInfo, systemsInRange, universe, theraConnections, SHIPS, secClass };

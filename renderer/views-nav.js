@@ -158,42 +158,101 @@ async function tRoute() {
 
 async function tJump() {
   const n = navState;
-  const ships = await api.nav.ships();
+  Object.assign(n, { jpilot: n.jpilot ?? '', jhull: n.jhull ?? null, jfc: n.jfc ?? 4, jfs: n.jfs ?? 4, jmode: n.jmode || 'balanced', jdock: n.jdock || 'prefer', jgates: n.jgates ?? 0, jgsec: n.jgsec || 'hs', jkills: n.jkills ?? 0 });
+  const [ships, hullsR] = await Promise.all([api.nav.ships(), api.nav.jumpHulls ? api.nav.jumpHulls() : Promise.resolve({ ok: false })]);
+  const hulls = hullsR.ok ? hullsR.data : [];
+  if (hulls.length && !hulls.some(h => h.id === n.jhull)) n.jhull = (hulls.find(h => h.jf) || hulls[0]).id;
+  const groups = [...new Set(hulls.map(h => h.group))];
+  const lv = (id, v, label) => field(label, html`<select id="${id}">${[0, 1, 2, 3, 4, 5].map(l => html`<option value="${l}" ${raw(l === Number(v) ? 'selected' : '')}>${ROMAN[l] || '0'}</option>`)}</select>`);
+  const sel = (id, v, opts) => html`<select id="${id}">${opts.map(([k, l]) => html`<option value="${k}" ${raw(String(k) === String(v) ? 'selected' : '')}>${l}</option>`)}</select>`;
   setContent(html`<div class="ind-layout"><div class="panel ind-form"><h3>Jump route</h3>
       ${field('From', html`<div style="display:flex;gap:6px"><input type="text" id="jp-from" value="${n.jfrom}"><button class="btn btn-ghost" id="jp-me" title="Use a pilot's location">⌖</button></div>`)}
       ${field('To', html`<input type="text" id="jp-to" value="${n.jto}">`)}
-      ${field('Ship', html`<select id="jp-ship">${(ships.ok ? ships.data : []).map(s => html`<option ${raw(s === n.ship ? 'selected' : '')}>${s}</option>`)}</select>`)}
-      ${field('Jump Drive Calibration', html`<select id="jp-jdc">${[0, 1, 2, 3, 4, 5].map(l => html`<option value="${l}" ${raw(l === n.jdc ? 'selected' : '')}>${ROMAN[l] || '0'}</option>`)}</select>`)}
+      ${field('Pilot', html`<select id="jp-pilot"><option value="">Type my skills below</option>${state.characters.filter(c => !c.needsReauth).map(c => html`<option value="${c.id}" ${raw(String(c.id) === String(n.jpilot) ? 'selected' : '')}>${c.name}</option>`)}</select>`, 'Uses that pilot’s jump skills, and the hull they’re sitting in')}
+      ${hulls.length ? field('Ship', html`<select id="jp-hull">${groups.map(g => html`<optgroup label="${g}">${hulls.filter(h => h.group === g).map(h => html`<option value="${h.id}" ${raw(h.id === Number(n.jhull) ? 'selected' : '')}>${h.name} · ${h.range} LY · ${h.fuel.replace(' Isotopes', '')}</option>`)}</optgroup>`)}</select>`)
+        : field('Ship', html`<select id="jp-ship">${(ships.ok ? ships.data : []).map(s => html`<option ${raw(s === n.ship ? 'selected' : '')}>${s}</option>`)}</select>`, 'Refresh the game data for every hull with its fuel')}
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px" id="jp-skills">${lv('jp-jdc', n.jdc, 'Calibration')}${lv('jp-jfc', n.jfc, 'Fuel cons.')}${lv('jp-jfs', n.jfs, 'JF skill')}</div>
+      <div class="dim" id="jp-pilot-note" style="font-size:12px;margin:-4px 0 8px"></div>
+      ${field('Route', sel('jp-mode', n.jmode, [['fewest', 'Fewest jumps'], ['balanced', 'Balanced'], ['fuel', 'Least fuel']]))}
+      ${field('Stops', sel('jp-dock', n.jdock, [['prefer', 'Prefer systems with a station'], ['only', 'Only systems with a station'], ['any', 'Anywhere']]))}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${field('Gates at each end', sel('jp-gates', n.jgates, [[0, 'None'], [2, 'Up to 2'], [4, 'Up to 4'], [6, 'Up to 6'], [10, 'Up to 10']]))}${field('Gate through', sel('jp-gsec', n.jgsec, [['hs', 'High-sec'], ['hsls', 'High and low-sec']]))}</div>
       ${field('Avoid systems', html`<textarea id="jp-avoid" rows="2" class="mono-area" style="width:100%">${n.javoid}</textarea>`)}
+      ${field('Avoid recent kills', sel('jp-kills', n.jkills, [[0, 'Off'], [3, '3+ kills in the last hour'], [5, '5+ kills'], [10, '10+ kills']]))}
       <button class="btn btn-primary" id="jp-go" style="width:100%">Plan jumps</button>
       <button class="btn btn-ghost" id="jp-range" style="width:100%;margin-top:8px">Show systems in range of "From"</button></div>
-    <div id="jp-out">${emptyBox('Plan the fewest jumps for capitals, black ops and jump freighters. Destinations must be low-sec or null-sec.')}</div></div>`);
+    <div id="jp-out">${emptyBox('Plan a jump route for a jump freighter, carrier, black ops or Rorqual: fewest jumps or least fuel, stops you can dock at, gates at either end, isotopes and their cost.')}</div></div>`);
   $('#jp-me').onclick = () => fillFromPilots('#jp-from');
-  const read = () => Object.assign(n, { jfrom: $('#jp-from').value.trim(), jto: $('#jp-to').value.trim(), ship: $('#jp-ship').value, jdc: Number($('#jp-jdc').value), javoid: $('#jp-avoid').value });
+  const pilotNote = async () => {
+    const id = $('#jp-pilot').value, note = $('#jp-pilot-note');
+    $('#jp-skills').style.opacity = id ? '.5' : '';
+    document.querySelectorAll('#jp-skills select').forEach(x => x.disabled = !!id);
+    if (!id) { note.textContent = ''; return; }
+    note.textContent = 'Reading skills…';
+    const r = await api.nav.jumpPilot(id);
+    if (!r.ok) { note.textContent = r.error; return; }
+    const p = r.data;
+    if (p.skillsKnown) { $('#jp-jdc').value = p.jdc; $('#jp-jfc').value = p.jfc; $('#jp-jfs').value = p.jf; }
+    const h = hulls.find(x => x.id === p.shipTypeId);
+    if (h && $('#jp-hull')) $('#jp-hull').value = h.id;
+    note.textContent = (p.skillsKnown ? `Calibration ${ROMAN[p.jdc]}, Fuel Conservation ${ROMAN[p.jfc]}, Jump Freighters ${ROMAN[p.jf]}` : 'Couldn’t read skills') + (h ? ` · in a ${h.name}` : '');
+  };
+  $('#jp-pilot').onchange = pilotNote; if (n.jpilot) pilotNote();
+  const read = () => Object.assign(n, { jfrom: $('#jp-from').value.trim(), jto: $('#jp-to').value.trim(), ship: $('#jp-ship') ? $('#jp-ship').value : n.ship, jhull: $('#jp-hull') ? Number($('#jp-hull').value) : null,
+    jpilot: $('#jp-pilot').value, jdc: Number($('#jp-jdc').value), jfc: Number($('#jp-jfc').value), jfs: Number($('#jp-jfs').value), jmode: $('#jp-mode').value, jdock: $('#jp-dock').value,
+    jgates: Number($('#jp-gates').value), jgsec: $('#jp-gsec').value, jkills: Number($('#jp-kills').value), javoid: $('#jp-avoid').value });
   $('#jp-go').onclick = async () => {
     read();
     const out = $('#jp-out'); out.innerHTML = String(loadingView('Calculating jump chain…'));
-    const r = await api.nav.jump(n.jfrom, n.jto, { ship: n.ship, jdc: n.jdc, avoid: n.javoid.split(/[\n,]/).map(x => x.trim()).filter(Boolean) });
+    const r = await api.nav.jump(n.jfrom, n.jto, { ship: n.ship, hullId: n.jhull, charId: n.jpilot ? Number(n.jpilot) : null, jdc: n.jdc, jfc: n.jfc, jf: n.jfs, mode: n.jmode, dock: n.jdock,
+      gates: n.jgates, gateSec: n.jgsec, avoidKills: n.jkills, avoid: n.javoid.split(/[\n,]/).map(x => x.trim()).filter(Boolean) });
     if (!r.ok) { out.innerHTML = String(errorView(r)); return; }
-    const d = r.data;
-    out.innerHTML = String(html`<div class="grid grid-4" style="margin-bottom:16px">${stat('Jumps', d.jumps, `${d.from} → ${d.to}`)}${stat('Range', d.range.toFixed(2) + ' LY', `${d.ship}, JDC ${ROMAN[d.jdc] || '0'}`)}
-        ${stat('Total distance', d.totalLy.toFixed(2) + ' LY')}${stat('Fatigue at arrival', fmtDuration(d.finalFatigueMin * 60000, true), `≈ ${fmtDuration(d.waitMin * 60000, true)} of jump timers on the way (estimate)`, d.finalFatigueMin > 120 ? 'gold' : '')}</div>
-      <div class="panel" style="padding:0"><table><thead><tr><th>#</th><th>From</th><th>To</th><th>Sec</th><th>Region</th><th class="right">Distance</th><th class="right">Wait before next</th><th class="right">Fatigue after</th></tr></thead><tbody>
-        ${d.legs.map((l, i) => html`<tr><td class="dim">${i + 1}</td><td>${l.from}</td><td><b>${l.to}</b></td><td>${secBadge(l.security)}</td><td class="muted">${l.region}</td><td class="right num">${l.ly.toFixed(2)} LY</td>
-          <td class="right num">${fmtDuration(l.reactivationMin * 60000, true)}</td><td class="right num">${fmtDuration(l.fatigueMin * 60000, true)}</td></tr>`)}</tbody></table></div>
-      <div class="dim" style="font-size:12px;margin-top:8px">Fatigue uses the standard formula with the 5-hour cap; jump freighters and Rorquals get the 90% distance reduction. Treat timers as estimates.</div>`);
+    drawJumpPlan(r.data);
   };
   $('#jp-range').onclick = async () => {
     read();
-    const sh = (await api.nav.ships());
     const out = $('#jp-out'); out.innerHTML = String(loadingView('Finding systems in range…'));
-    const base = { 'Carrier / Dreadnought / FAX': 3.5, 'Supercarrier / Titan': 3.0, 'Black Ops': 4.0, 'Jump Freighter': 5.0, 'Rorqual': 5.0, 'Lancer Dreadnought': 3.5 }[n.ship] || 3.5;
+    const h = hulls.find(x => x.id === n.jhull);
+    const base = h ? h.range : { 'Carrier / Dreadnought / FAX': 3.5, 'Supercarrier / Titan': 3.0, 'Black Ops': 4.0, 'Jump Freighter': 5.0, 'Rorqual': 5.0, 'Lancer Dreadnought': 3.5 }[n.ship] || 3.5;
     const ly = base * (1 + 0.2 * n.jdc);
     const r = await api.nav.range(n.jfrom, ly);
     if (!r.ok) { out.innerHTML = String(errorView(r)); return; }
     out.innerHTML = String(html`<div class="muted" style="margin-bottom:10px">${r.data.length} cyno-able systems within ${ly.toFixed(2)} LY of ${n.jfrom}</div><div class="panel" style="padding:0"><div class="table-wrap" style="max-height:70vh"><table><tbody>
       ${r.data.map(s => html`<tr><td><b>${s.name}</b></td><td>${secBadge(s.security)}</td><td class="muted">${s.region}</td><td class="right num">${s.ly.toFixed(2)} LY</td></tr>`)}</tbody></table></div></div>`);
   };
+}
+
+function drawJumpPlan(d) {
+  const out = $('#jp-out'); if (!out) return;
+  const f = d.fuel;
+  const wg = d.withoutGates;
+  out.innerHTML = String(html`<div class="grid grid-4" style="margin-bottom:12px">
+      ${stat('Jumps', d.jumps + (d.gates ? ` + ${d.gates} gate${d.gates === 1 ? '' : 's'}` : ''), `${d.from} → ${d.to}`)}
+      ${stat('Range', d.range.toFixed(2) + ' LY', `${d.ship}, Calibration ${ROMAN[d.jdc] || '0'}`)}
+      ${f ? stat('Fuel', fmtNum(f.total), `${f.name}${f.cost ? ' · ' + fmtCompact(f.cost) + ' ISK at Jita' : ''} · ${fmtNum(Math.round(f.volume))} m³`) : stat('Total distance', d.totalLy.toFixed(2) + ' LY')}
+      ${stat('Fatigue at arrival', fmtDuration(d.finalFatigueMin * 60000, true), `≈ ${fmtDuration(d.waitMin * 60000, true)} of jump timers on the way`, d.finalFatigueMin > 120 ? 'gold' : '')}</div>
+    ${wg && !wg.error && (wg.jumps !== d.jumps || (wg.fuel && f && wg.fuel !== f.total)) ? html`<div class="notice" style="margin-bottom:12px">The gates save ${[wg.jumps > d.jumps ? `${wg.jumps - d.jumps} jump${wg.jumps - d.jumps === 1 ? '' : 's'}` : '', wg.fuel && f && wg.fuel > f.total ? `${fmtNum(wg.fuel - f.total)} isotopes${f.price ? ' (' + fmtCompact((wg.fuel - f.total) * f.price) + ' ISK)' : ''}` : ''].filter(Boolean).join(' and ') || 'nothing'} compared with jumping straight from ${d.from}.</div>` : ''}
+    ${d.undockedStops ? html`<div class="notice" style="margin-bottom:12px">${d.undockedStops} stop${d.undockedStops === 1 ? ' has' : 's have'} no NPC station: you’ll wait out the jump timer in space or tethered at a citadel.</div>` : ''}
+    <div class="panel" style="padding:0"><table><thead><tr><th>#</th><th>From</th><th>To</th><th>Sec</th><th>Region</th><th>Stop</th><th class="right">Distance</th><th class="right">Fuel</th><th class="right">Wait before next</th><th class="right">Fatigue after</th></tr></thead><tbody>
+      ${d.legs.map((l, i) => html`<tr><td class="dim">${i + 1}</td><td>${l.from}</td><td><b>${l.to}</b>${l.kills >= 5 ? html` <span class="badge red" title="Ship and pod kills in the last hour">${l.kills} kills</span>` : ''}</td><td>${secBadge(l.security)}</td><td class="muted">${l.region}</td>
+        <td style="white-space:nowrap">${l.kind === 'gate' ? html`<span class="badge">Gate</span>` : l.midpoint ? (l.stations ? html`<span class="badge green" title="NPC stations">Dock · ${l.stations}</span>` : html`<span class="badge gold">In space</span>`) : html`<span class="badge accent">Cyno</span>`}</td>
+        <td class="right num">${l.kind === 'jump' ? l.ly.toFixed(2) + ' LY' : '—'}</td><td class="right num">${l.kind === 'jump' && f ? fmtNum(l.fuel) : '—'}</td>
+        <td class="right num">${l.kind === 'jump' ? fmtDuration(l.reactivationMin * 60000, true) : ''}</td><td class="right num">${l.kind === 'jump' ? fmtDuration(l.fatigueMin * 60000, true) : ''}</td></tr>`)}</tbody></table></div>
+    <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-start;flex-wrap:wrap">
+      <button class="btn btn-primary" id="jp-send">Send route to EVE</button>
+      <button class="btn btn-ghost" id="jp-cynos">Copy the cyno list</button>
+      ${f ? html`<button class="btn btn-ghost" id="jp-fuel">Copy fuel to buy (round trip ${fmtNum(f.roundTrip)})</button>` : ''}</div>
+    <div class="dim" style="font-size:12px;margin-top:8px">Fuel: ${f ? `${fmtNum(f.perLyBase)} per LY base, × ${f.mult.toFixed(2)} for Jump Fuel Conservation ${ROMAN[d.jfc] || '0'}${/Jump Freighter/i.test(d.group || '') ? ` and Jump Freighters ${ROMAN[d.jf] || '0'}` : ''}. ` : ''}Fatigue uses the standard formula with the 5-hour cap; jump freighters and Rorquals get the 90% distance reduction. Treat timers as estimates.${d.pilot ? ` Skills from your pilot${d.pilot.inHull ? `, who is in a ${d.pilot.inHull}` : ''}.` : ''}</div>`);
+  $('#jp-send').onclick = async () => {
+    const charId = await pickUiPilot('waypoint'); if (!charId) return;
+    const r = await api.ui.waypoints(charId, d.waypoints);
+    toast(r.ok ? `${d.waypoints.length} stops sent to ${r.data.pilot}. Gate to the first, then jump to each cyno system in turn.` : r.error, !r.ok);
+  };
+  $('#jp-cynos').onclick = () => {
+    const jumps = d.legs.filter(l => l.kind === 'jump');
+    navigator.clipboard.writeText(`${d.ship}: ${d.from} → ${d.to}\n` + jumps.map((l, i) => `Jump ${i + 1}: ${l.to} (${(Math.round(l.security * 10) / 10).toFixed(1)}, ${l.region})${l.midpoint ? (l.stations ? ' - dock' : ' - in space') : ' - destination'}`).join('\n'));
+    toast(`Copied ${jumps.length} cyno system${jumps.length === 1 ? '' : 's'}`);
+  };
+  if ($('#jp-fuel')) $('#jp-fuel').onclick = () => { navigator.clipboard.writeText(`${f.name} ${f.roundTrip}`); toast(`Copied ${fmtNum(f.roundTrip)} ${f.name} for the Multibuy window`); };
 }
 
 async function tUniverse(stillCurrent) {

@@ -160,7 +160,7 @@ contextBridge.exposeInMainWorld('api', {
   money: { sellPlan: (t, o) => call('money:sellPlan', t, o), lootSplit: o => call('money:lootSplit', o), fleets: () => call('money:fleets') },
   livemine: { start: o => call('lmine:start', o), stop: () => call('lmine:stop'), reset: () => call('lmine:reset'), snapshot: () => call('lmine:snapshot'), onLive: cb => ipcRenderer.on('lmine:live', (_e, d) => cb(d)) },
   nav: {
-    systemId: n => call('nav:systemId', n), route: (a, b, o) => call('nav:route', a, b, o), jumpsFrom: (f, t, m) => call('nav:jumpsFrom', f, t, m), routeCheck: (p, o) => call('nav:routeCheck', p, o), jump: (a, b, o) => call('nav:jump', a, b, o),
+    systemId: n => call('nav:systemId', n), route: (a, b, o) => call('nav:route', a, b, o), jumpsFrom: (f, t, m) => call('nav:jumpsFrom', f, t, m), routeCheck: (p, o) => call('nav:routeCheck', p, o), jump: (a, b, o) => call('nav:jump', a, b, o), jumpHulls: () => call('nav:jumpHulls'), jumpPilot: id => call('nav:jumpPilot', id),
     range: (n, ly) => call('nav:range', n, ly), universe: () => call('nav:universe'), ships: () => call('nav:ships'), pilotLocations: () => call('nav:pilotLocations')
   },
   ui: { pilots: () => call('ui:pilots'), waypoints: (c, ids) => call('ui:waypoints', c, ids), open: (c, kind, id) => call('ui:open', c, kind, id), mail: (c, to, s, b) => call('ui:mail', c, to, s, b) },

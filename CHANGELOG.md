@@ -1,5 +1,15 @@
 # Changelog
 
+## Next release
+
+- Jump Planner for jump freighters and every other jump hull:
+  - Fuel: isotopes per jump and for the trip from the hull's own fuel use, less Jump Fuel Conservation and Jump Freighters, with the cost at Jita, the m³ and a round-trip **Copy fuel to buy** for the Multibuy window.
+  - Pick a pilot to use their Jump Drive Calibration, Jump Fuel Conservation and Jump Freighters levels and the hull they're in.
+  - Fewest jumps, balanced or least fuel, and stops that prefer (or must have) an NPC station so you can dock while the timer runs. Stops without one are flagged.
+  - Gates at either end: start from a better low-sec system, or reach a high-sec destination such as Jita, through high-sec only or high and low-sec. It shows what the gates saved.
+  - Avoid systems with recent kills; hot stops are flagged.
+  - **Send route to EVE** sets the stops as autopilot waypoints, and **Copy the cyno list** gives your cyno alts their systems.
+
 ## 1.15.0
 
 - No more registering an app with CCP: **Sign in with EVE** works straight away through EVE Toolkit's own registration. Using your own Client ID is still an option (Settings → EVE login), and pilots you already added keep the one they signed in with.
