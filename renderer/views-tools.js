@@ -3,10 +3,10 @@
 
 const TOOLS_GROUPS = [
   ['Market', [['t-market', 'Browser'], ['t-appraisal', 'Appraisal'], ['t-orders', 'My Orders'], ['t-arbitrage', 'Hub Arbitrage'], ['t-lp', 'LP Store'], ['t-trade', 'Trade Profit'], ['t-station', 'Station Trading'], ['t-prices', 'Price Alerts'], ['t-sellplan', 'Sell Plan'], ['t-bargain', 'Contract Bargains'], ['t-items', 'Item Database']]],
-  ['Industry', [['t-build', 'Build Calculator'], ['t-wtb', 'What to Build'], ['t-split', 'Job Splitter'], ['t-bpc', 'Blueprint Prices'], ['t-invent', 'Invention'], ['t-reprocess', 'Reprocessing'], ['t-ores', 'Ore Values'], ['t-mining', 'Ice & Ore Sites'], ['t-belt', 'Belt Tracker'], ['t-livemine', 'Live Mining'], ['t-mineral', 'Where to Mine'], ['t-where', 'Where to Build'], ['t-moon', 'Moon Scan'], ['t-assets', 'Asset Finder']]],
-  ['Navigation', [['t-route', 'Route Planner'], ['t-courier', 'Courier Contracts'], ['t-haul', 'Haul Planner'], ['t-hunt', 'Hunting & Ratting'], ['t-agents', 'Agent Finder'], ['t-jump', 'Jump Planner'], ['t-achieve', 'Achievements'], ['t-universe', 'Universe']]],
-  ['Intel', [['t-pilot', 'Pilot Intel'], ['t-sysintel', 'System Intel'], ['t-whres', 'Wormhole Residents'], ['t-shame', 'Wall of Shame'], ['t-intel', 'Intel Watch'], ['t-local', 'Local & D-scan'], ['t-combat', 'Combat Log'], ['t-wars', 'Wars'], ['t-skyhooks', 'Raidable Skyhooks']]],
-  ['Fitting', [['t-fit', 'Fit Checker'], ['t-fitlib', 'Fit Library'], ['t-sitecheck', 'Site Check'], ['t-muta', 'Mutaplasmids']]],
+  ['Industry', [['t-build', 'Build Calculator'], ['t-wtb', 'What to Build'], ['t-split', 'Job Splitter'], ['t-bpc', 'Blueprint Prices'], ['t-invent', 'Invention'], ['t-reprocess', 'Reprocessing'], ['t-ores', 'Ore Values'], ['t-mining', 'Ice & Ore Sites'], ['t-belt', 'Belt Tracker'], ['t-livemine', 'Live Mining'], ['t-mineral', 'Where to Mine'], ['t-where', 'Where to Build'], ['t-moon', 'Moon Scan'], ['t-pitpl', 'PI Templates'], ['t-assets', 'Asset Finder']]],
+  ['Navigation', [['t-route', 'Route Planner'], ['t-courier', 'Courier Contracts'], ['t-haul', 'Haul Planner'], ['t-hunt', 'Hunting & Ratting'], ['t-agents', 'Agent Finder'], ['t-jump', 'Jump Planner'], ['t-jfcourier', 'JF Courier'], ['t-loop', 'Hauling Loop'], ['t-blueloot', 'Blue Loot'], ['t-achieve', 'Achievements'], ['t-universe', 'Universe']]],
+  ['Intel', [['t-pilot', 'Pilot Intel'], ['t-sysintel', 'System Intel'], ['t-whres', 'Wormhole Residents'], ['t-shame', 'Wall of Shame'], ['t-intel', 'Intel Watch'], ['t-local', 'Local & D-scan'], ['t-combat', 'Combat Log'], ['t-wars', 'Wars'], ['t-corpfind', 'Corp Finder'], ['t-skyhooks', 'Raidable Skyhooks']]],
+  ['Fitting', [['t-fit', 'Fit Checker'], ['t-fitlib', 'Fit Library'], ['t-sitecheck', 'Site Check'], ['t-sim', 'Combat Simulator'], ['t-muta', 'Mutaplasmids']]],
   ['Pilots', [['t-train', 'What to Train'], ['t-skillbuy', 'Skills to Buy'], ['t-compare', 'Compare Skills'], ['t-campaigns', 'Military Campaigns']]],
   ['Client', [['t-eveset', 'Copy EVE Settings']]],
   ['Finance', [['t-networth', 'Net Worth'], ['t-income', 'Income'], ['t-pve', 'Ratting & Abyss'], ['t-explore', 'Exploration Loot'], ['t-lootsplit', 'Loot Split'], ['t-farm', 'Skill Farm'], ['t-charval', 'Character Value'], ['t-insure', 'Insurance']]]
@@ -33,7 +33,7 @@ const iskCell = (v, cls = '') => html`<span class="num ${cls}">${v === null || v
 async function renderTools(stillCurrent) {
   const tab = state.toolsTab || 't-market';
   if (typeof noteToolUse === 'function') noteToolUse(tab);
-  const needsSde = ['t-campaigns', 't-skyhooks', 't-sellplan', 't-lootsplit', 't-livemine', 't-achieve', 't-sitecheck', 't-explore', 't-muta', 't-skillbuy', 't-haul', 't-mineral', 't-where', 't-train', 't-fitlib', 't-mining', 't-split', 't-bpc', 't-station', 't-shame', 't-whres', 't-hunt', 't-courier', 't-market', 't-appraisal', 't-arbitrage', 't-build', 't-invent', 't-reprocess', 't-ores', 't-assets', 't-wtb', 't-agents', 't-sysintel', 't-route', 't-jump', 't-intel', 't-local'];
+  const needsSde = ['t-jfcourier', 't-loop', 't-blueloot', 't-pitpl', 't-corpfind', 't-sim', 't-campaigns', 't-skyhooks', 't-sellplan', 't-lootsplit', 't-livemine', 't-achieve', 't-sitecheck', 't-explore', 't-muta', 't-skillbuy', 't-haul', 't-mineral', 't-where', 't-train', 't-fitlib', 't-mining', 't-split', 't-bpc', 't-station', 't-shame', 't-whres', 't-hunt', 't-courier', 't-market', 't-appraisal', 't-arbitrage', 't-build', 't-invent', 't-reprocess', 't-ores', 't-assets', 't-wtb', 't-agents', 't-sysintel', 't-route', 't-jump', 't-intel', 't-local'];
   if (needsSde.includes(tab)) {
     const info = await api.sde.info();
     if (!info.ok || !info.data.ready) return setContent(needSdeView('This tool'));
@@ -41,6 +41,7 @@ async function renderTools(stillCurrent) {
   const views = {
     't-market': tMarket, 't-appraisal': tAppraisal, 't-orders': tOrders, 't-arbitrage': tArbitrage, 't-lp': tLp,
     't-build': tBuild, 't-invent': tInvent, 't-reprocess': tReprocess,
+    't-jfcourier': () => tJfCourier(), 't-loop': () => tLoop(), 't-blueloot': () => tBlueLoot(), 't-pitpl': () => tPiTemplates(stillCurrent), 't-corpfind': () => tCorpFinder(), 't-sim': () => tCombatSim(),
     't-campaigns': () => tCampaigns(stillCurrent), 't-skyhooks': () => tSkyhooks(stillCurrent), 't-sellplan': () => tSellPlan(), 't-lootsplit': () => tLootSplit(), 't-livemine': () => tLiveMine(),
     't-achieve': () => tAchieve(stillCurrent), 't-courier': () => tCourier(), 't-hunt': () => tHunt(), 't-route': () => (typeof tRoute === 'function' ? tRoute() : null), 't-jump': () => (typeof tJump === 'function' ? tJump() : null), 't-universe': () => (typeof tUniverse === 'function' ? tUniverse(stillCurrent) : null),
     't-pilot': tPilot, 't-whres': () => tWhRes(), 't-shame': () => tShame(), 't-intel': () => (typeof tIntel === 'function' ? tIntel() : null), 't-local': () => (typeof tLocal === 'function' ? tLocal() : null), 't-combat': () => (typeof tCombat === 'function' ? tCombat() : null),

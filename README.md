@@ -225,6 +225,17 @@ The **Belt Tracker** reads the survey scanner (pasted or copied in game) and tel
 
 **Military Campaigns** (Tools → Pilots) lists the empire campaigns running now: each objective, who issues it, how you add to it, what it pays and how far along it is, with what your own pilots have committed to when they share campaign activity. **Raidable Skyhooks** (Tools → Intel) shows skyhooks open to theft and how far each is from your pilots. **Sell Plan** (Tools → Market) takes a paste of items and finds where each sells best after tax, into a buy order or as a sell order, across the trade hubs. **Loot Split** (Tools → Finance) prices fleet loot and splits it by minutes in fleet or shares after a corp cut. **Live Mining** (Tools → Industry) reads the game logs and shows m³ an hour and ISK an hour per pilot as you mine.
 
+## Jump freighters, hauling and more
+
+The **Jump Planner** works out fuel from your pilot's skills, prefers stops you can dock at, adds gates at either end for high-sec, sends the stops to EVE and checks **who can light the cynos**. **JF Courier** prices a jump freighter contract and finds public couriers on the same route. **Hauling Loop** plans a multi-hub trade run. **Blue Loot** finds the nearest buyers for Sleeper loot from a rally point. **PI Templates** saves colony layouts and checks your other colonies against them. **Corp Finder** scores corps by how active they are in your hours. The **Combat Simulator** fights two fits against each other, with overheating.
+
+| | |
+|---|---|
+| ![Jump planner](docs/screenshots/jump-planner.jpg) | ![JF courier](docs/screenshots/jf-courier.jpg) |
+| ![Hauling loop](docs/screenshots/hauling-loop.jpg) | ![Blue loot](docs/screenshots/blue-loot.jpg) |
+| ![PI templates](docs/screenshots/pi-templates.jpg) | ![Corp finder](docs/screenshots/corp-finder.jpg) |
+| ![Combat simulator](docs/screenshots/combat-sim.jpg) | ![Raid plan](docs/screenshots/raid-plan.jpg) |
+
 ## Wormholes, wars and hauling
 
 Kills anywhere in your chain raise an alert; a hole collapse in your game log removes it from the map (with undo); the overlay shows the chain around you; non-English probe scans are read. **Wars** lists the wars your corporations and alliances are in. The **Haul Planner** packs a hangar into trips, most ISK per m³ first, with a gank-value warning.

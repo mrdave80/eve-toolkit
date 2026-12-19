@@ -1042,6 +1042,46 @@ if (api.update) { api.update.check = async () => ({ ok: true, data: { current: '
     lmSnap.totals = { m3: 69300, isk: 153e6, m3h: 80000, iskh: 177e6, m3hNow: 83200, iskhNow: 184e6, residue: 3680, residueIsk: 2.4e6 };
     api.livemine = { snapshot: async () => ({ ok: true, data: lmSnap }), start: async () => ({ ok: true, data: lmSnap }), stop: async () => ({ ok: true, data: { ...lmSnap, on: false } }), reset: async () => ({ ok: true, data: lmSnap }), onLive: () => {} };
   }
+  // Haulers, blue loot, PI templates, corp finder, combat sim
+  {
+    const it = (typeId, name, qty, volume, cost, sale) => ({ typeId, name, qty, volume, cost, sale, unit: sale * 0.966 - cost, m3: qty * volume, spend: qty * cost, gain: qty * (sale * 0.966 - cost) });
+    const leg = (from, to, jumps, items) => ({ from, to, jumps, lowsec: 0, hot: from === 'Jita' ? ['Uedama'] : [], items, profit: items.reduce((n, x) => n + x.gain, 0), spend: items.reduce((n, x) => n + x.spend, 0), m3: items.reduce((n, x) => n + x.m3, 0), alternatives: [{ name: 'Nanite Repair Paste' }, { name: 'Mobile Depot' }] });
+    const legs = [leg('Jita', 'Amarr', 45, [it(2048, 'Damage Control II', 120, 5, 410000, 520000), it(11578, 'Covert Ops Cloaking Device II', 30, 5, 1.1e6, 1.42e6), it(12058, 'Medium Shield Extender II', 400, 10, 168000, 214000)]),
+      leg('Amarr', 'Dodixie', 17, [it(16274, 'Helium Isotopes', 40000, 0.03, 610, 690), it(3530, 'Antimatter Charge M', 90000, 0.0125, 38, 52)]), leg('Dodixie', 'Jita', 15, [it(17889, 'Hydrogen Isotopes', 50000, 0.03, 560, 640)])];
+    const profit = legs.reduce((n, l) => n + l.profit, 0);
+    api.haul = {
+      loop: async () => ({ ok: true, data: { hubs: ['Jita', 'Amarr', 'Dodixie'], legs, profit, jumps: 77, perJump: profit / 77, cargo: 60000, capital: 2e9, sell: 'instant', items: 60, leavesHighsec: false } }),
+      courier: async () => ({ ok: true, data: { plan: { ship: 'Rhea', range: 10, jumps: 3, gates: 4, fuel: { name: 'Nitrogen Isotopes', total: 31600 }, legs: [{ kind: 'jump', to: 'Aldranette' }, { kind: 'jump', to: 'Kehour' }, { kind: 'jump', to: 'Niarja' }] },
+        m3: 300000, collateral: 3e9, trips: 2, fuel: 40.4e6, time: 30.4e6, risk: 30e6, reward: 111.0e6, perM3: 370, margin: 10, perJump: 5e6, riskPct: 1 } }),
+      couriersOnRoute: async () => ({ ok: true, data: { near: 3, scanned: 1840, rows: [
+        { id: 1, reward: 145e6, collateral: 2.2e9, volume: 320000, days: 3, from: { system: 'Jita', gates: 0, name: 'Jita IV - Moon 4 - Caldari Navy Assembly Plant' }, to: { system: 'Amarr', gates: 0, name: 'Amarr VIII (Oris) - Emperor Family Academy' }, structure: false },
+        { id: 2, reward: 60e6, collateral: 4e9, volume: 210000, days: 7, from: { system: 'Perimeter', gates: 1, name: 'Perimeter - Tranquility Trading Tower' }, to: { system: 'Ashab', gates: 1, name: 'Ashab VII - Imperial Shipment Storage' }, structure: true }] } }),
+      cyno: async () => ({ ok: true, data: { assetsRead: true, trained: 2, pilots: 5, stops: [
+        { system: 'Aldranette', security: 0.4, region: 'Placid', covered: true, pilots: [{ name: 'Hugh Jayness', cft: 5, here: true, away: 0, gen: 1, ozone: 2400, ready: true }] },
+        { system: 'Kehour', security: 0.4, region: 'Kador', covered: false, pilots: [{ name: 'Mike Hunt', cft: 4, here: false, away: 6, gen: 0, ozone: 0, ready: false }] },
+        { system: 'Niarja', security: 0.4, region: 'Kador', covered: false, pilots: [] }] } }),
+      rally: async () => ({ ok: true, data: [{ name: 'Home hole exit', system: 'Tama', systemId: 30002813, note: '' }, { name: 'Staging', system: 'Amamake', systemId: 30002537, note: '' }] }),
+      rallySet: async () => ({ ok: true, data: [] }), rallyRemove: async () => ({ ok: true, data: [] }),
+      blueLoot: async () => ({ ok: true, data: { from: 'Tama', regions: 3, route: { jumps: 4, hs: 1, ls: 3, ns: 0, path: [{ name: 'Tama', kills: 7 }] },
+        types: [[30745, 'Neural Network Analyzer'], [30746, 'Sleeper Data Library'], [30747, 'Ancient Coordinates Database'], [30748, 'Sleeper Drone AI Nexus']].map(([typeId, name]) => ({ typeId, name })),
+        loot: [{ typeId: 30746, qty: 40 }], stations: [['Nourvukaiken V - Moon 1 - Ishukone Corporation Factory', 'Nourvukaiken', 0.6, 'The Forge', 4], ['Tama VII - Moon 9 - Republic Security Services Testing Facilities', 'Tama', 0.3, 'The Citadel', 0], ['Kedama II - Moon 12 - Caldari Business Tribunal', 'Kedama', 0.3, 'The Citadel', 2]]
+          .map(([station, system, security, region, jumps], i) => ({ station, system, systemId: 30002000 + i, security, region, jumps, buys: 4 - (i === 2 ? 2 : 0), prices: { 30745: 100000, 30746: 500000, 30747: i === 2 ? 0 : 1500000, 30748: i === 2 ? 0 : 5000000 }, value: 20e6 })) } })
+    };
+    const tpl = { id: 't1', name: 'Barren base metals', planetType: 'barren', extractors: { 'Base Metals': 2 }, heads: 10, factories: { 'Reactive Metals': 8 }, launchpads: 1, storage: 0, ccLevel: 5 };
+    const tpl2 = { id: 't2', name: 'Gas P2 factory', planetType: 'gas', extractors: { 'Noble Gas': 1, 'Reactive Gas': 1 }, heads: 9, factories: { 'Oxygen': 4, 'Oxidizing Compound': 4, 'Synthetic Oil': 2 }, launchpads: 1, storage: 1, ccLevel: 5 };
+    const cols = [['Richard Fitzwell', 'Tash-Murkon Prime II', 'barren', 'Tash-Murkon Prime', 't1', []], ['Mike Hunt', 'Ahbazon IV', 'barren', 'Ahbazon', 't1', [['missing', '2 more factories for Reactive Metals'], ['missing', 'Command center upgrade 4 of 5']]],
+      ['Richard Fitzwell', 'Sendaya VI', 'gas', 'Sendaya', 't2', []], ['Hugh Jayness', 'Jita III', 'lava', 'Jita', null, []]];
+    api.pit = { list: async () => ({ ok: true, data: [tpl, tpl2] }), colonies: async () => ({ ok: true, data: { colonies: cols.map(c => ({})), check: cols.map(([pilot, name, type, system, t, d], i) => ({ pilot, charId: 2119000001 + i, planetId: 4000 + i, name, type, system, template: t ? { id: t, name: t === 't1' ? tpl.name : tpl2.name } : null, diffs: d.map(([kind, text]) => ({ kind, text })) })) } }),
+      save: async () => ({ ok: true, data: [tpl] }), remove: async () => ({ ok: true, data: [] }), checklist: async () => ({ ok: true, data: ['Upgrade the command center to level 5.', 'Place 2 extractors on Base Metals, up to 10 heads each.', 'Build 8 factories making Reactive Metals.', 'Build 1 launchpad.'] }) };
+    const hrs = peak => [...Array(24).keys()].map(h => Math.round(40 * Math.exp(-Math.pow(Math.min(Math.abs(h - peak), 24 - Math.abs(h - peak)) / 3, 2))));
+    api.corpFinder = async () => ({ ok: true, data: { from: 18, to: 23, source: 'Black Rise', rows: [['Snuffed Out Corp', 'SNUFF', 20, 0.71, 412, true], ['Late Night Raiders', 'LNR', 21, 0.64, 88, true], ['Aussie Timezone Pirates', 'ATP', 9, 0.12, 64, false], ['Euro Morning Fleet', 'EMF', 14, 0.08, 120, false]]
+      .map(([name, ticker, peak, share, members, rec], i) => ({ id: 98000000 + i, name, ticker, members, hours: hrs(peak), share, peak, total: 900, inside: 0, kills: 4200 - i * 900, losses: 900 + i * 120, recruiting: rec, warEligible: i % 2 === 0 })) } });
+    const pr = (em, th, ki, ex) => ({ em, th, ki, ex });
+    api.sim = {}; api.sim.run = async () => ({ ok: true, data: { seconds: 600, heatSeconds: 60, winner: 0, draw: false,
+      series: [...Array(25).keys()].map(i => ({ t: i * 5, p0: Math.max(38, 100 - i * 2.6), p1: Math.max(0, 100 - i * 4.4) })),
+      sides: [{ label: 'Kiting Vagabond', ship: 'Vagabond', dps: 412, dpsHot: 468, ehp: 31200, hp: { shield: 6200, armor: 2100, hull: 2300 }, profile: pr(0, 60, 260, 92), effective: { shield: 268, armor: 301, hull: 412 }, rep: { shield: 92, armor: 0, hull: 0, passive: 18 }, cap: { stable: true }, applied: 80, diedAt: null, left: 38, dealt: 34800 },
+        { label: 'Brawling Hurricane', ship: 'Hurricane', dps: 538, dpsHot: 612, ehp: 41800, hp: { shield: 2400, armor: 7100, hull: 4600 }, profile: pr(0, 90, 120, 328), effective: { shield: 241, armor: 338, hull: 538 }, rep: { shield: 0, armor: 140, hull: 0, passive: 4 }, cap: { stable: false, lastsSeconds: 95 }, applied: 45, diedAt: 117, left: 0, dealt: 19000 }] } });
+  }
   if (api.phone) api.phone.digestNow = async () => ({ ok: true, data: true });
 }
 contextBridge.exposeInMainWorld('api', api);

@@ -110,7 +110,7 @@ function drawSkyhooks() {
       ${rows.map(x => html`<tr><td>${x.planet || 'Planet ' + x.planetId}</td><td>${secBadge(x.security)} ${x.system}</td><td class="dim">${x.region}</td>
         <td>${x.open ? html`<span class="badge red">Open</span> until ${eveTime(x.end)} <span class="dim">(${fmtDuration(Date.parse(x.end) - Date.now(), true)} left)</span>` : html`${eveTime(x.start)} <span class="dim">in ${fmtDuration(Date.parse(x.start) - Date.now(), true)}</span>`}</td>
         <td class="right">${x.near ? html`<span class="num">${x.near.jumps}</span> <span class="dim">${x.near.pilot}</span>` : html`<span class="dim">—</span>`}</td>
-        <td class="right"><button class="btn btn-ghost" style="padding:1px 8px;font-size:12px" data-sk-dest="${x.systemId}">Set destination</button></td></tr>`)}</tbody></table></div>`
+        <td class="right" style="white-space:nowrap"><button class="btn btn-ghost" style="padding:1px 8px;font-size:12px" data-sk-plan="${x.planetId}">Plan raid</button> <button class="btn btn-ghost" style="padding:1px 8px;font-size:12px" data-sk-dest="${x.systemId}">Set destination</button></td></tr>`)}</tbody></table></div>`
     : emptyBox(s.list.length ? 'Nothing matches these filters.' : 'No skyhooks are open to theft right now.')}
     <div class="dim" style="font-size:11.5px;margin-top:8px">Skyhook silos can be raided only in their theft window. Owners get warned, so expect company.</div>`);
   $('#sk-sec').onchange = e => { s.sec = e.target.value; drawSkyhooks(); };
@@ -119,4 +119,5 @@ function drawSkyhooks() {
   const saveCfg = async () => { const r = await api.camp.cfg({ skyhooks: $('#sk-alert').checked, skyhookJumps: Number($('#sk-aj').value) }); if (r.ok) { s.cfg = r.data; toast(r.data.skyhooks ? `Alerts on for skyhooks within ${r.data.skyhookJumps} jumps` : 'Skyhook alerts off'); } };
   $('#sk-alert').onchange = saveCfg; $('#sk-aj').onchange = saveCfg;
   document.querySelectorAll('[data-sk-dest]').forEach(b => b.onclick = () => setDestination(Number(b.dataset.skDest)));
+  document.querySelectorAll('[data-sk-plan]').forEach(b => b.onclick = () => { const x = s.list.find(y => String(y.planetId) === b.dataset.skPlan); if (x) openRaidPlan(x); });
 }

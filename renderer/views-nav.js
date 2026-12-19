@@ -239,6 +239,7 @@ function drawJumpPlan(d) {
         <td class="right num">${l.kind === 'jump' ? fmtDuration(l.reactivationMin * 60000, true) : ''}</td><td class="right num">${l.kind === 'jump' ? fmtDuration(l.fatigueMin * 60000, true) : ''}</td></tr>`)}</tbody></table></div>
     <div class="row" style="gap:8px;margin-top:10px;justify-content:flex-start;flex-wrap:wrap">
       <button class="btn btn-primary" id="jp-send">Send route to EVE</button>
+      <button class="btn btn-ghost" id="jp-cyno-check">Who can light the cynos</button>
       <button class="btn btn-ghost" id="jp-cynos">Copy the cyno list</button>
       ${f ? html`<button class="btn btn-ghost" id="jp-fuel">Copy fuel to buy (round trip ${fmtNum(f.roundTrip)})</button>` : ''}</div>
     <div class="dim" style="font-size:12px;margin-top:8px">Fuel: ${f ? `${fmtNum(f.perLyBase)} per LY base, × ${f.mult.toFixed(2)} for Jump Fuel Conservation ${ROMAN[d.jfc] || '0'}${/Jump Freighter/i.test(d.group || '') ? ` and Jump Freighters ${ROMAN[d.jf] || '0'}` : ''}. ` : ''}Fatigue uses the standard formula with the 5-hour cap; jump freighters and Rorquals get the 90% distance reduction. Treat timers as estimates.${d.pilot ? ` Skills from your pilot${d.pilot.inHull ? `, who is in a ${d.pilot.inHull}` : ''}.` : ''}</div>`);
@@ -247,6 +248,7 @@ function drawJumpPlan(d) {
     const r = await api.ui.waypoints(charId, d.waypoints);
     toast(r.ok ? `${d.waypoints.length} stops sent to ${r.data.pilot}. Gate to the first, then jump to each cyno system in turn.` : r.error, !r.ok);
   };
+  $('#jp-cyno-check').onclick = () => openCynoCheck(d);
   $('#jp-cynos').onclick = () => {
     const jumps = d.legs.filter(l => l.kind === 'jump');
     navigator.clipboard.writeText(`${d.ship}: ${d.from} → ${d.to}\n` + jumps.map((l, i) => `Jump ${i + 1}: ${l.to} (${(Math.round(l.security * 10) / 10).toFixed(1)}, ${l.region})${l.midpoint ? (l.stations ? ' - dock' : ' - in space') : ' - destination'}`).join('\n'));

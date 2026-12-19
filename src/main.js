@@ -1219,6 +1219,32 @@ setInterval(() => {
   if (changed || Date.now() - mineSent > 15000) { mineSent = Date.now(); livemine.refreshPrices().then(() => sendWin('lmine:live', livemine.snapshot())).catch(() => {}); }
 }, 3000);
 
+// ---------- Haulers, jump freighters, blue loot, PI templates, corp finder, combat sim ----------
+const haulers = require('./haulers');
+handle('haul:loop', o => haulers.loop(o || {}));
+handle('haul:courier', (a, b, o) => haulers.courierPrice(a, b, o || {}));
+handle('haul:couriersOnRoute', (a, b, o) => haulers.couriersOnRoute(a, b, o || {}));
+handle('haul:cyno', ids => haulers.cynoCheck(Array.isArray(ids) ? ids.slice(0, 30) : []));
+handle('haul:rally', () => haulers.rallyPoints());
+handle('haul:rallySet', (name, sys, note) => haulers.setRally(String(name || ''), String(sys || ''), note));
+handle('haul:rallyRemove', name => haulers.removeRally(String(name)));
+handle('haul:blueLoot', (from, o) => haulers.blueLoot(from, o || {}));
+const pitemplates = require('./pitemplates');
+async function allColonies() {
+  const out = [];
+  for (const c of store.get().characters.filter(x => !x.needsReauth && (x.scopes || []).includes('esi-planets.manage_planets.v1'))) {
+    try { const r = await extra.planets(c.id); for (const p of r.planets) out.push({ ...p, pilot: c.name, charId: c.id }); } catch {}
+  }
+  return out;
+}
+handle('pit:list', () => pitemplates.list());
+handle('pit:colonies', async () => { const cols = await allColonies(); return { colonies: cols.map(p => ({ charId: p.charId, pilot: p.pilot, planetId: p.planetId, name: p.name, type: p.type, system: p.system })), check: pitemplates.check(cols) }; });
+handle('pit:save', async (charId, planetId, name) => { const cols = await allColonies(); const p = cols.find(x => x.charId === Number(charId) && x.planetId === Number(planetId)); if (!p) throw new Error('That colony wasn’t found.'); return pitemplates.save(p, name); });
+handle('pit:remove', id => pitemplates.remove(String(id)));
+handle('pit:checklist', id => { const t = pitemplates.list().find(x => x.id === String(id)); if (!t) throw new Error('No such template.'); return pitemplates.checklist(t); });
+handle('corp:find', o => require('./corpfinder').find(o || {}));
+handle('sim:run', (a, b, o) => require('./combatsim').simulate(a || {}, b || {}, o || {}));
+
 // ---------- Military campaigns and raidable skyhooks ----------
 const campaigns = require('./campaigns');
 handle('camp:overview', () => campaigns.overview());

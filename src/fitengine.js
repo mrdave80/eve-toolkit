@@ -151,8 +151,23 @@ function summarise(calc, fitObj) {
     speed: A(37) || 0, align: A(-1), sig: A(552) || 0, lockRange: A(76) || 0, scanRes: A(564) || 0, maxTargets: A(-70),
     cpu: { used: A(49) || 0, out: A(48) || 0 }, pg: { used: A(15) || 0, out: A(11) || 0 },
     violations: (calc.violations || []).map(v => v.rule),
-    sync: synchronizer(calc, fitObj)
+    sync: synchronizer(calc, fitObj),
+    profile: damageProfile(calc)
   };
+}
+
+/** Damage per second by type (em, thermal, kinetic, explosive), from each weapon's or drone's own damage split. */
+function damageProfile(calc) {
+  const out = { em: 0, th: 0, ki: 0, ex: 0 };
+  for (const it of calc.items) {
+    const d = it.attributes.get(-12); if (!d || !d.value) continue;
+    const src = it.charge && it.charge.attributes.get(114) !== undefined ? it.charge.attributes : it.attributes;
+    const g = id => { const v = src.get(id); return v ? Math.max(0, v.value) : 0; };
+    const em = g(114), th = g(118), ki = g(117), ex = g(116), t = em + th + ki + ex;
+    if (!t) { out.em += d.value / 4; out.th += d.value / 4; out.ki += d.value / 4; out.ex += d.value / 4; continue; }
+    out.em += d.value * em / t; out.th += d.value * th / t; out.ki += d.value * ki / t; out.ex += d.value * ex / t;
+  }
+  return out;
 }
 
 /** A faction synchronizer rig: how far matching faction modules have pushed its bonuses (+1 point per module). */
@@ -173,10 +188,15 @@ function synchronizer(calc, fitObj) {
 }
 
 /** Stats for a parsed fit with a skill map ({skillId: level}); null skills = all V. */
-async function stats(fit, skills) {
+async function stats(fit, skills, opts = {}) {
   const e = await load();
   const base = toFit(fit);
   const settled = e.post_load({ ...base, character: { skills: skills || allSkillsV() } });
+  if (opts.overload) {
+    // Heat everything that can be overloaded and is running
+    const first = e.calculate(settled, { validate: false });
+    settled.items.forEach((it, i) => { if (it.state === 'active' && first.items[i] && first.items[i].max_state === 'overload') it.state = 'overload'; });
+  }
   const calc = e.calculate(settled, { validate: true });
   const out = summarise(calc, settled);
   // Speed and capacitor with the prop module off as well, since most people only run it some of the time
@@ -221,4 +241,4 @@ async function toEsiFitting(fit, name, description) {
 
 const status = () => ({ ...dl, meta: readMeta(), build: loadedBuild, ready: !!engine });
 
-module.exports = { stats, eftFromEsi, eftFromKillmail, toEsiFitting, load, ensureData, status, toFit, setListener: fn => { listener = fn; }, _untarOne: untarOne };
+module.exports = { damageProfile, stats, eftFromEsi, eftFromKillmail, toEsiFitting, load, ensureData, status, toFit, setListener: fn => { listener = fn; }, _untarOne: untarOne };

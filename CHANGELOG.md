@@ -1,7 +1,15 @@
 # Changelog
 
-## Next release
+## 1.16.0
 
+- JF Courier (Tools → Navigation): what to charge for a jump freighter contract from the fuel there and back, your fee per jump and a share of the collateral, and public courier contracts that start and end near the same systems, compared with your price.
+- Jump Planner → **Who can light the cynos**: for each stop, your pilots with Cynosural Field Theory, whether they're there, and whether they have a generator and Liquid Ozone in that system.
+- Hauling Loop (Tools → Navigation): buy at one hub, sell at the next and round the loop, with the best cargo for each leg within your hold and wallet, profit per loop and per jump.
+- Raidable Skyhooks → **Plan raid**: which pilots can get there in the theft window, how long it takes and when to leave.
+- Blue Loot (Tools → Navigation): the nearest NPC buy orders for Sleeper loot from your chain exit or a rally point, what each pays for your loot, and the route. Save rally points by name.
+- PI Templates (Tools → Industry): save a colony's layout, get the steps to set it up on another pilot, and see which colonies have drifted from their template.
+- Corp Finder (Tools → Intel): corps active in a region or system, or from your own list, scored by how much of their killboard activity falls in your hours.
+- Combat Simulator (Tools → Fitting): two fits fight with damage types against resists, repairs while the capacitor lasts, overheating until it burns out, and how much damage lands. Shows HP over time and who wins.
 - Jump Planner for jump freighters and every other jump hull:
   - Fuel: isotopes per jump and for the trip from the hull's own fuel use, less Jump Fuel Conservation and Jump Freighters, with the cost at Jita, the m³ and a round-trip **Copy fuel to buy** for the Multibuy window.
   - Pick a pilot to use their Jump Drive Calibration, Jump Fuel Conservation and Jump Freighters levels and the hull they're in.

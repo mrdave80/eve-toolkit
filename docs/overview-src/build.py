@@ -16,7 +16,8 @@ def jpg(name, width=1100):
     return 'img/' + name + '.jpg'
 
 LOGO = '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".35"/><path d="M16 3a13 13 0 0 1 12.6 9.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="16" r="4.2" fill="currentColor"/></svg>'
-VERSION = '1.14.0'
+import json
+VERSION = json.load(open('/home/claude/eve-companion/package.json'))['version']
 
 pages = []
 def page(body, cls=''):
@@ -66,6 +67,33 @@ page(f"""
   <div><b>Portable</b><span>One Windows .exe or a Linux AppImage. No installer, account or server. Updates in one click.</span></div>
   <div><b>Free</b><span>All features are free to use. ISK or PLEX donations to Mr Frank are optional.</span></div>
 </div>""")
+
+# ---------- New in 1.16 ----------
+S = 'New in 1.16'
+feature(S, 'Jump freighter routes', 'The Jump Planner works out isotopes from your pilot\u2019s own skills and hull, prefers stops with a station so you can dock out the timer, and adds gates at either end for high-sec starts and destinations.',
+  ['Fewest jumps, balanced or least fuel', 'Fuel per jump and for the trip, priced at Jita', 'Stops you can dock at, and stops in space flagged', 'Send the stops to EVE and check who can light each cyno'],
+  [('18b-jump-jf', 'A jump freighter route'), ('FJ-cynos', 'Who can light the cynos')], 'two')
+feature(S, 'JF courier and hauling loop', 'Price a jump freighter contract from the fuel there and back, your time and the collateral risk, and find public couriers on the same route. Or plan a buy-here, sell-there loop round the trade hubs.',
+  ['Suggested reward and ISK per m\u00b3', 'Public couriers compared with your price', 'Best cargo per leg within your hold and wallet', 'Profit per loop and per jump'],
+  [('FI-jfcourier', 'Pricing a jump freighter contract'), ('FH-loop', 'A three-hub loop')], 'two')
+feature(S, 'Combat simulator', 'Two fits shoot each other: damage split by type against the other\u2019s resists, repairs while the capacitor lasts, and overheating until it burns out. Change a module and fight again.',
+  ['Your skills or all V on each side', 'How much damage lands, for ships that can\u2019t apply', 'HP left over time and who wins', 'Swap sides in one click'],
+  [('FO-combatsim', 'A Vagabond against a Hurricane')])
+feature(S, 'Blue loot, PI templates and corp finder', 'Find the nearest buyers for Sleeper loot from your chain exit, save colony layouts and spot colonies that drift from them, and find corps that play when you do.',
+  ['Rally points and buyer routes', 'PI set-up checklists from a template', 'Corps scored by activity in your hours', 'Skyhook raid plan: who can make the window'],
+  [('FL-blueloot', 'Blue loot buyers'), ('FN-corpfinder', 'Corps active in your hours')], 'two')
+
+# ---------- New in 1.15 ----------
+S = 'New in 1.15'
+feature(S, 'Sign in with EVE, achievements and site check', 'No developer registration any more: press Sign in with EVE and pick what the app may see. Achievements tracks the exploration achievements from your Local logs and plans tours, and Site Check tells you if a fit can run a combat site.',
+  ['Built-in EVE login, with your own Client ID optional', 'Empire tours keeping to high-sec', 'Tank, damage, cap and EWAR checked per site', 'Achievement score and title on each pilot'],
+  [('FA-achievements', 'Achievements'), ('EZ-sitecheck', 'Site Check')], 'two')
+feature(S, 'Military campaigns and raidable skyhooks', 'The empire campaigns running now with each objective, what it pays and how far along it is, and skyhooks open to theft with how far they are from your pilots.',
+  ['Alerts when a new objective opens', 'Your own contribution, if you share it', 'Theft windows and nearest pilot', 'Route avoid lists by region, security and kills'],
+  [('FC-campaigns', 'Military campaigns'), ('FD-skyhooks', 'Raidable skyhooks')], 'two')
+feature(S, 'Sell plan, loot split and live mining', 'Where each item sells best after tax, fleet loot split by time in fleet, and m\u00b3 and ISK an hour per pilot as you mine.',
+  ['Best hub, buy order or sell order per item', 'Payouts by minutes or shares after a corp cut', 'Live rates from the game logs, with residue', 'PI alert lead times, reminders and snooze'],
+  [('FE-sellplan', 'Sell plan'), ('FG-livemine', 'Live mining')], 'two')
 
 # ---------- New in 1.14 ----------
 S = 'New in 1.14'
@@ -313,7 +341,7 @@ page(f"""
 <h3 class="sub">Made with AI</h3>
 <p>Built with help from Claude, Anthropic’s AI assistant. I looked deep into my soul and found I don’t give a shit whether you like AI. It’s very good at jobs like this one. Complaints by EVE mail, please. Your tears fuel me. <i>Mr Frank</i></p>
 </div><div><figure class="hero about-shot"><img src="{jpg('39-about')}"><figcaption>About &amp; support</figcaption></figure><div class="gs"><h3 class="sub">Getting started</h3>
-<ol><li>Unzip and run the portable .exe on Windows 10 or 11, or the AppImage on Linux.</li><li>Register a free application on developers.eveonline.com. The app shows you how.</li><li>Add your pilots with EVE SSO.</li><li>Download the game data once in Settings.</li></ol>
+<ol><li>Unzip and run the portable .exe on Windows 10 or 11, or the AppImage on Linux.</li><li>Press Sign in with EVE and log in on EVE\u2019s own page.</li><li>Add your other pilots the same way.</li><li>Download the game data once in Settings.</li></ol>
 </div></div></div>
 <div class="legal">EVE Online and the EVE logo are the registered trademarks of CCP hf. All rights are reserved worldwide. All other trademarks are the property of their respective owners. EVE Online, the EVE logo, EVE and all associated logos and designs are the intellectual property of CCP hf. EVE Toolkit is a third-party application and is not affiliated with or endorsed by CCP hf. Screenshots show demo data with fictional pilots.</div>""")
 
