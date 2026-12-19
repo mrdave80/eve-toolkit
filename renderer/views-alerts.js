@@ -15,6 +15,8 @@ const ALERT_TYPES = {
   market: { label: 'Market orders and contracts', color: 'var(--accent)', go: () => { state.toolsTab = 't-orders'; go('tools'); } },
   prices: { label: 'Price alerts', color: 'var(--accent)', go: () => { state.toolsTab = 't-prices'; go('tools'); } },
   wormhole: { label: 'Wormhole mapper', color: 'var(--purple)', go: () => go('wormholes') },
+  campaigns: { label: 'Military campaigns and skyhooks', color: 'var(--gold)', go: () => { state.toolsTab = 't-campaigns'; go('tools'); } },
+  events: { label: 'Event reminders and downtime', color: 'var(--green)', go: () => go('daily') },
   daily: { label: 'Daily reset, goals and EVE news', color: 'var(--green)', go: () => go('daily') },
   app: { label: 'App updates', color: 'var(--green)', go: () => go('about') },
   general: { label: 'Other', color: 'var(--dim)', go: () => go('dashboard') }

@@ -739,7 +739,7 @@ api.diag = { report: async () => ({ ok: true, data: 'EVE Toolkit 1.9.0\nSystem: 
   Object.values(planetsFor).forEach(x => x.planets.forEach((p, i) => { p.sim = { lastUpdate: iso(now - (3 + i) * H), staleHours: 3 + i, horizonH: 72,
     storage: { used: [10400, 2100, 6200, 900][i % 4], cap: 22000, pct: [47, 10, 28, 4][i % 4], fullAt: i === 0 ? iso(now + 5 * H) : null },
     dry: i === 1 ? [{ item: 'Felsic Magma', at: iso(now + 1.5 * H) }] : [], idle: i === 1 ? ['Silicon'] : [] }; }));
-  api.piWatch = { snooze: async () => ({ ok: true, data: {} }), cfg: async c => ({ ok: true, data: { leadHours: 6, reminders: true, enabled: true, snooze: {} } }) };
+  api.piWatch = { snooze: async () => ({ ok: true, data: {} }), ack: async () => ({ ok: true, data: {} }), cfg: async c => ({ ok: true, data: { leadHours: 6, reminders: true, enabled: true, snooze: {} } }) };
   api.ind.shopping = async () => ({ ok: true, data: { ready: false, buyVolume: 312, blueprint: { name: 'Hammerhead II Blueprint', have: true, places: [{ pilot: 'Richard Fitzwell', location: 'Jita IV - Moon 4 - Caldari Navy Assembly Plant', qty: 1 }] },
     multibuy: 'Morphite 72\nRobotics 10', items: [['Morphite', 16670, 120, 48, 9800], ['Robotics', 9848, 30, 20, 55000], ['Tritanium', 34, 420000, 420000, 4.1], ['Pyerite', 35, 96000, 96000, 9.8], ['Mexallon', 36, 21000, 21000, 54], ['Hammerhead I', 2183, 10, 10, 31000]].map(([name, typeId, need, have, unit]) => ({ typeId, name, need, have, buy: need - have, unit, places: have ? [{ pilot: 'Mike Hunt', qty: have, system: 'Jita' }] : [], volume: 0 })) } });
   api.ind.whatToBuild = async () => ({ ok: true, data: { hub: 'Jita', share: 10, tax: 4.87, checked: 9, total: 9, rows: [
@@ -994,7 +994,46 @@ if (api.update) { api.update.check = async () => ({ ok: true, data: { current: '
   const achTour = { from: { id: 30002187, name: 'Amarr' }, key: 'amarr', sec: 'hs', name: 'Blessed Pilgrim', jumps: 214, covered: 180, remaining: 0, skipped: 209, totalLeft: 389,
     skippedSample: ['Niarja (0.4)', 'Kehour (0.4)', 'Agil (0.2)', 'Bhizheba (0.3)', 'Sasta (0.3)', 'Fabin (0.2)'], unreachable: [],
     legs: [['Bhizheba', 'Kador', 0.6, 2, []], ['Hama', 'Kador', 0.5, 3, ['Kehour']], ['Mai', 'Tash-Murkon', 0.7, 4, []], ['Shaggoth', 'Tash-Murkon', 0.6, 1, []], ['Ithar', 'Tash-Murkon', 0.7, 2, ['Tisot']], ['Kudi', 'Domain', 0.8, 5, ['Sarum Prime']], ['Mehatoor', 'Domain', 0.5, 1, []], ['Sayartchen', 'Kor-Azor', 0.6, 3, ['Kor-Azor Prime']]].map(([name, region, security, jumps, alsoVisits], i) => ({ to: 30002000 + i, name, region, security, jumps, alsoVisits, path: [30002000 + i] })) };
-  api.ach = { progress: async () => ({ ok: true, data: achData }), scan: async () => ({ ok: true, data: { files: 3120, added: 0 } }), mark: async () => ({ ok: true, data: achData }), targets: async () => ({ ok: true, data: [] }), tour: async () => ({ ok: true, data: achTour }), locations: async () => ({ ok: true, data: [{ id: 2119000001, name: 'Richard Fitzwell', systemId: 30002187, system: 'Amarr', security: 1 }] }), onScan: () => {} };
+  api.ach = { scores: async () => ({ ok: true, data: [{ id: 2119000001, name: 'Richard Fitzwell', score: 1840, title: 'Pathfinder' }, { id: 2119000002, name: 'Mike Hunt', score: 960, title: null }] }), progress: async () => ({ ok: true, data: achData }), scan: async () => ({ ok: true, data: { files: 3120, added: 0 } }), mark: async () => ({ ok: true, data: achData }), targets: async () => ({ ok: true, data: [] }), tour: async () => ({ ok: true, data: achTour }), locations: async () => ({ ok: true, data: [{ id: 2119000001, name: 'Richard Fitzwell', systemId: 30002187, system: 'Amarr', security: 1 }] }), onScan: () => {} };
+  // Military campaigns, skyhooks, money tools
+  {
+    const H = 3600000, iso2 = t => new Date(t).toISOString(), now2 = Date.now();
+    const ob = (id, title, how, corp, career, progress, target, part, isk, lp, sub) => ({ id, state: 'Active', progress, target, pct: progress / target * 100, lastModified: iso2(now2 - 20 * 60000), started: iso2(now2 - 3 * 86400000),
+      participants: { total: part[0], committed: part[1], contributors: part[2] }, title, subtitle: sub, career, how, corp, maxPer: Math.round(target / 50), isk: { amount: isk, per: 10 }, lp: { amount: lp, per: 10 }, known: true });
+    const campData = { defsKnown: true, scope: 'esi.activity.char:read', campaigns: [
+      { id: 'c1', state: 'Active', progress: 6420, target: 10000, started: iso2(now2 - 5 * 86400000), title: 'Operation Sacred Flame', subtitle: 'Push the Matari raiders back from the Bleak Lands', faction: 'Amarr Empire', factionId: 500003, objectives: [
+        ob('o1', 'Hold the line at Kamela', 'Capture or defend FW complexes', 'Imperial Navy', 'Soldier of Fortune', 3810, 5000, [1402, 640, 512], 40000, 12, 'Defend the contested complexes in Kamela and Sosala.'),
+        ob('o2', 'Arm the fleet', 'Manufacture items', 'Carthum Conglomerate', 'Industrialist', 7420, 20000, [880, 301, 288], 8000, 4, 'Build hybrid charges and armor plates for the Navy.'),
+        ob('o3', 'Ore for the forges', 'Mine ore', 'Imperial Shipment', 'Industrialist', 1990000, 2500000, [2104, 730, 655], 300, 1, 'Mine any ore in Amarr space.') ] },
+      { id: 'c2', state: 'Active', progress: 2210, target: 8000, started: iso2(now2 - 2 * 86400000), title: 'Lights of Luminaire', subtitle: 'Keep the trade lanes open', faction: 'Gallente Federation', factionId: 500004, objectives: [
+        ob('o4', 'Clear the pirates', 'Destroy NPCs', 'Federal Navy Academy', 'Enforcer', 18800, 60000, [990, 410, 377], 12000, 6, 'Destroy Serpentis NPCs in Essence and Sinq Laison.') ] } ],
+      pilots: [{ id: 2119000001, name: 'Richard Fitzwell', shares: true, objectives: [{ id: 'o1', campaignId: 'c1', committed: true, contributed: 31, lastModified: iso2(now2 - H) }, { id: 'o3', campaignId: 'c1', committed: true, contributed: 48200, lastModified: iso2(now2 - 3 * H) }] },
+        { id: 2119000002, name: 'Mike Hunt', shares: false, objectives: null }] };
+    const sky = (planet, system, region, sec, start, end, open) => ({ planetId: Math.round(Math.random() * 1e8), planet, systemId: 30000000 + planet.length, system, region, security: sec, start: iso2(now2 + start * H), end: iso2(now2 + end * H), open });
+    const skyList = [sky('Amamake III', 'Amamake', 'Heimatar', 0.4, -1, 1.5, true), sky('1DQ1-A V', '1DQ1-A', 'Delve', -0.38, -0.5, 2, true), sky('Tama VII', 'Tama', 'The Citadel', 0.3, 3, 6, false), sky('PR-8CN II', 'PR-8CN', 'Delve', -0.5, 5, 8, false)];
+    api.camp = { overview: async () => ({ ok: true, data: campData }), skyhooks: async () => ({ ok: true, data: skyList }), cfg: async c => ({ ok: true, data: { newObjective: true, skyhooks: true, skyhookJumps: 5, ...(c || {}) } }) };
+    api.nav.jumpsFrom = async (f, t) => ({ ok: true, data: Object.fromEntries(t.map((id, i) => [id, [3, 0, 12, 4][i % 4]])) });
+    const spRow = (typeId, name, qty, vol, inst, ord, pick, thin) => ({ typeId, name, qty, volume: vol, instant: inst, order: ord, pick, thin, pickTotal: pick.unit * qty, byHub: { Jita: { buy: inst.gross, sell: ord.gross }, Amarr: { buy: inst.gross * 0.96, sell: ord.gross * 1.04 }, Dodixie: { buy: inst.gross * 0.9, sell: null } } });
+    const o2 = (hub, how, unit, gross) => ({ hub, how, unit, gross, depth: 1000 });
+    const sp = { hubs: ['Jita', 'Amarr', 'Dodixie'], unknown: [], fees: { salesTax: 3.38, brokerFee: 1.5, from: 'Accounting 5, Broker Relations 5' },
+      rows: [spRow(33468, 'Gila', 1, 10000, o2('Jita', 'instant', 241e6, 249e6), o2('Amarr', 'order', 270e6, 284e6), o2('Amarr', 'order', 270e6, 284e6), false),
+        spRow(31790, 'Medium Hyperspatial Velocity Optimizer II', 6, 30, o2('Jita', 'instant', 9.1e6, 9.4e6), o2('Jita', 'order', 9.6e6, 10.1e6), o2('Jita', 'instant', 9.1e6, 9.4e6), false),
+        spRow(30018, 'Fused Nanomechanical Engines', 40, 400, o2('Amarr', 'instant', 1.12e6, 1.16e6), o2('Jita', 'order', 1.18e6, 1.24e6), o2('Amarr', 'instant', 1.12e6, 1.16e6), true),
+        spRow(30259, 'Melted Nanoribbons', 120, 1200, o2('Jita', 'instant', 412e3, 426e3), o2('Jita', 'order', 433e3, 455e3), o2('Jita', 'instant', 412e3, 426e3), false)],
+      haul: [{ hub: 'Amarr', items: 2, value: 314.8e6, volume: 10400, instant: 1, orders: 1 }, { hub: 'Jita', items: 2, value: 104e6, volume: 1230, instant: 2, orders: 0 }],
+      bestSingleHub: { hub: 'Jita', value: 389e6 } };
+    sp.totals = { plan: sp.rows.reduce((n, r) => n + r.pickTotal, 0), instant: 389e6, orders: 412e6, home: 389e6, volume: 11630 };
+    const ls = { hub: 'Jita', basis: 'buy', gross: 1.84e9, payout: 1.84e9, corpCut: 184e6, pool: 1.656e9, mode: 'minutes', totalWeight: 615, volume: 3120, unknown: [], leftover: 4100,
+      shares: [['Richard Fitzwell', 140], ['Mike Hunt', 135], ['Hugh Jayness', 120], ['Wayne Kerr', 110], ['Jack Mehoff', 110]].map(([name, w]) => ({ name, weight: w, pct: w / 615 * 100, isk: Math.floor(1.656e9 * w / 615 / 1000) * 1000 })),
+      rows: [[45653, 'Triglavian Survey Database', 220, 4.1e6], [47926, 'Zero-Point Field Manipulator', 6, 38e6], [52227, 'Heavy Entropic Disintegrator II', 2, 41e6]].map(([typeId, name, qty, unit]) => ({ typeId, name, qty, unit, value: qty * unit, volume: qty })) };
+    api.money = { sellPlan: async () => ({ ok: true, data: sp }), lootSplit: async () => ({ ok: true, data: ls }), fleets: async () => ({ ok: true, data: [{ id: 'f1', name: 'Sunday roam', startedAt: iso2(now2 - 86400000), members: [{ name: 'Richard Fitzwell', minutes: 140 }, { name: 'Mike Hunt', minutes: 135 }] }] }) };
+    const lmP = (name, m3h, iskh, ores, last) => ({ name, since: now2 - 52 * 60000, minutes: 52, cycles: 26, units: 0, m3: m3h * 52 / 60, isk: iskh * 52 / 60, m3h, iskh, m3hNow: m3h * 1.04, iskhNow: iskh * 1.04, lastAt: now2 - last * 1000, residue: 1840, residueIsk: 1.2e6, ores });
+    const lmSnap = { on: true, startedAt: now2 - 52 * 60000, hub: 'Jita', basis: 'buy', pilots: [
+      lmP('Richard Fitzwell', 41800, 96e6, [{ typeId: 46682, name: 'Bitumens', units: 31200, m3: 31200, isk: 61e6, cycles: 13 }, { typeId: 46679, name: 'Zeolites', units: 5000, m3: 5000, isk: 22e6, cycles: 13 }], 40),
+      lmP('Mike Hunt', 38200, 81e6, [{ typeId: 46682, name: 'Bitumens', units: 33100, m3: 33100, isk: 70e6, cycles: 26 }], 400)] };
+    lmSnap.totals = { m3: 69300, isk: 153e6, m3h: 80000, iskh: 177e6, m3hNow: 83200, iskhNow: 184e6, residue: 3680, residueIsk: 2.4e6 };
+    api.livemine = { snapshot: async () => ({ ok: true, data: lmSnap }), start: async () => ({ ok: true, data: lmSnap }), stop: async () => ({ ok: true, data: { ...lmSnap, on: false } }), reset: async () => ({ ok: true, data: lmSnap }), onLive: () => {} };
+  }
   if (api.phone) api.phone.digestNow = async () => ({ ok: true, data: true });
 }
 contextBridge.exposeInMainWorld('api', api);

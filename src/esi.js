@@ -5,6 +5,13 @@ const auth = require('./auth');
 
 const ESI = 'https://esi.evetech.net/latest';
 const COMPAT_DATE = '2025-08-26';
+// Newer routes and fields need a later compatibility date; the rest stay on the date they were written for.
+const COMPAT_BY_PATH = [
+  [/^\/(characters\/\d+\/)?military-campaigns/, '2026-08-18'],
+  [/^\/skyhooks\/raidable/, '2026-08-18'],
+  [/^\/characters\/\d+\/?$/, '2026-06-09']
+];
+const compatFor = path => { const p = path.split('?')[0]; const r = COMPAT_BY_PATH.find(([re]) => re.test(p)); return r ? r[1] : COMPAT_DATE; };
 
 const accessTokens = new Map();   // charId -> { token, exp }
 const refreshing = new Map();     // charId -> Promise
@@ -99,7 +106,8 @@ const OPT_SCOPES = [
   [/^\/characters\/\d+\/agents_research\//, 'esi-characters.read_agents_research.v1', 'research agents'],
   [/^\/characters\/\d+\/medals\//, 'esi-characters.read_medals.v1', 'medals'],
   [/^\/characters\/\d+\/titles\//, 'esi-characters.read_titles.v1', 'titles'],
-  [/^\/characters\/\d+\/fw\/stats\//, 'esi-characters.read_fw_stats.v1', 'faction warfare stats']
+  [/^\/characters\/\d+\/fw\/stats\//, 'esi-characters.read_fw_stats.v1', 'faction warfare stats'],
+  [/^\/characters\/\d+\/military-campaigns\//, 'esi.activity.char:read', 'military campaign activity']
 ];
 function scopeGuard(path, charId, method) {
   if (!charId || method !== 'GET') return;
@@ -118,7 +126,7 @@ async function rawRequestOnce(path, { charId, method = 'GET', body, page } = {})
   const headers = {
     'User-Agent': auth.USER_AGENT,
     'Accept': 'application/json',
-    'X-Compatibility-Date': COMPAT_DATE
+    'X-Compatibility-Date': compatFor(path)
   };
   if (charId) headers.Authorization = `Bearer ${await getAccessToken(charId)}`;
   if (body) headers['Content-Type'] = 'application/json';
@@ -364,6 +372,8 @@ async function overview(charId) {
     alliance: ok(pub) && pub.alliance_id ? names[pub.alliance_id] : null,
     securityStatus: ok(pub) ? pub.security_status : null,
     birthday: ok(pub) ? pub.birthday : null,
+    achievementScore: ok(pub) && typeof pub.achievement_score === 'number' ? pub.achievement_score : null,
+    gameTitle: ok(pub) && pub.character_title_id ? (() => { try { return require('./sde').charTitle(pub.character_title_id); } catch { return null; } })() : null,
     totalSp: ok(skills) ? skills.total_sp : null,
     unallocatedSp: ok(skills) ? (skills.unallocated_sp || 0) : null,
     wallet: ok(wallet) ? wallet : null,
@@ -573,6 +583,7 @@ function clearCaches() {
 }
 
 module.exports = {
+  compatFor,
   marketPrices, typeIdsByName, skillInfo,
   get, getAllPages, getPagesParallel, safe, ok, rawRequest,
   getAccessToken, serverStatus, tqState, overview, skillQueue, skills, wallet, mailList, mailBody,

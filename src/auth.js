@@ -38,6 +38,7 @@ const SCOPES = [
   'esi-characters.read_titles.v1',
   'esi-characters.read_corporation_roles.v1',
   'esi-characters.read_fw_stats.v1',
+  'esi.activity.char:read',
   'esi-killmails.read_killmails.v1',
   'esi-fittings.read_fittings.v1'
 ];
@@ -50,12 +51,14 @@ const SCOPE_GROUPS = {
   market: ['esi-markets.read_character_orders.v1', 'esi-contracts.read_character_contracts.v1'],
   fittings: ['esi-fittings.read_fittings.v1'],
   social: ['esi-characters.read_medals.v1', 'esi-characters.read_titles.v1', 'esi-characters.read_fw_stats.v1', 'esi-characters.read_loyalty.v1', 'esi-characters.read_agents_research.v1'],
-  corpjobs: ['esi-industry.read_corporation_jobs.v1']
+  corpjobs: ['esi-industry.read_corporation_jobs.v1'],
+  campaigns: ['esi.activity.char:read']
 };
 const OPTIONAL = new Set(Object.values(SCOPE_GROUPS).flat());
 /** Scopes for a login: core plus the chosen groups (all groups when none are given, as before). */
 function scopesFor(groups) {
-  if (!Array.isArray(groups)) return SCOPES;
+  // Newer opt-in scopes (campaigns) are never added by default: a Client ID made before them would refuse the login.
+  if (!Array.isArray(groups)) return SCOPES.filter(sc => !SCOPE_GROUPS.campaigns.includes(sc));
   const extra = new Set(groups.flatMap(g => SCOPE_GROUPS[g] || []));
   return SCOPES.filter(sc => !OPTIONAL.has(sc) || extra.has(sc));
 }

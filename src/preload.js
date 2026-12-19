@@ -31,7 +31,7 @@ contextBridge.exposeInMainWorld('api', {
   industryFull: id => call('esi:industryFull', id),
   blueprints: id => call('esi:blueprints', id),
   planets: id => call('esi:planets', id),
-  piWatch: { snooze: (id, h) => call('pi:snooze', id, h), cfg: c => call('pi:watchCfg', c) },
+  piWatch: { snooze: (id, h) => call('pi:snooze', id, h), ack: (id, lu) => call('pi:ack', id, lu), cfg: c => call('pi:watchCfg', c) },
   mining: id => call('esi:mining', id),
   home: { attention: refresh => call('home:attention', refresh) },
   alerts: { list: () => call('alerts:list'), read: () => call('alerts:read'), clear: () => call('alerts:clear'), types: p => call('alerts:types', p), pilots: () => call('alerts:pilots'), pilotMode: (id, m) => call('alerts:pilotMode', id, m), onNew: cb => ipcRenderer.on('alert:new', (_e, d) => cb(d)) },
@@ -155,9 +155,12 @@ contextBridge.exposeInMainWorld('api', {
   appraiseSetPrice: (typeId, price) => call('appraise:setPrice', typeId, price),
   trade: { report: o => call('trade:report', o), station: o => call('trade:station', o), stationStatus: () => call('trade:stationStatus'), fees: id => call('trade:fees', id), exclude: (kind, id, on) => call('trade:exclude', kind, id, on), lp: (c, hub) => call('trade:lp', c, hub), arbitrage: (n, f, t, tax) => call('trade:arbitrage', n, f, t, tax), watchlist: () => call('trade:watchlist'), myOrders: () => call('trade:myOrders') },
   places: { search: q => call('places:search', q), stations: s => call('places:stations', s), favs: () => call('places:favs'), addFav: p => call('places:addFav', p), removeFav: (k, id) => call('places:removeFav', k, id), prepare: () => call('places:prepare') },
-  ach: { progress: who => call('ach:progress', who), scan: full => call('ach:scan', full), mark: (who, id, on) => call('ach:mark', who, id, on), targets: (k, who) => call('ach:targets', k, who), tour: o => call('ach:tour', o), locations: () => call('ach:locations'), onScan: cb => ipcRenderer.on('ach:scanProgress', (_e, d) => cb(d)) },
+  ach: { scores: () => call('ach:scores'), progress: who => call('ach:progress', who), scan: full => call('ach:scan', full), mark: (who, id, on) => call('ach:mark', who, id, on), targets: (k, who) => call('ach:targets', k, who), tour: o => call('ach:tour', o), locations: () => call('ach:locations'), onScan: cb => ipcRenderer.on('ach:scanProgress', (_e, d) => cb(d)) },
+  camp: { overview: () => call('camp:overview'), skyhooks: () => call('camp:skyhooks'), cfg: c => call('camp:cfg', c) },
+  money: { sellPlan: (t, o) => call('money:sellPlan', t, o), lootSplit: o => call('money:lootSplit', o), fleets: () => call('money:fleets') },
+  livemine: { start: o => call('lmine:start', o), stop: () => call('lmine:stop'), reset: () => call('lmine:reset'), snapshot: () => call('lmine:snapshot'), onLive: cb => ipcRenderer.on('lmine:live', (_e, d) => cb(d)) },
   nav: {
-    systemId: n => call('nav:systemId', n), route: (a, b, o) => call('nav:route', a, b, o), routeCheck: (p, o) => call('nav:routeCheck', p, o), jump: (a, b, o) => call('nav:jump', a, b, o),
+    systemId: n => call('nav:systemId', n), route: (a, b, o) => call('nav:route', a, b, o), jumpsFrom: (f, t, m) => call('nav:jumpsFrom', f, t, m), routeCheck: (p, o) => call('nav:routeCheck', p, o), jump: (a, b, o) => call('nav:jump', a, b, o),
     range: (n, ly) => call('nav:range', n, ly), universe: () => call('nav:universe'), ships: () => call('nav:ships'), pilotLocations: () => call('nav:pilotLocations')
   },
   ui: { pilots: () => call('ui:pilots'), waypoints: (c, ids) => call('ui:waypoints', c, ids), open: (c, kind, id) => call('ui:open', c, kind, id), mail: (c, to, s, b) => call('ui:mail', c, to, s, b) },

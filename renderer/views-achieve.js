@@ -11,6 +11,7 @@ async function tAchieve(stillCurrent) {
   if (!r.ok) return setContent(errorView(r));
   s.data = r.data;
   drawAchieve();
+  if (!s.scores && api.ach.scores) api.ach.scores().then(x => { if (x.ok) { s.scores = x.data; if (state.view === 'tools' && state.toolsTab === 't-achieve') drawAchieve(); } });
   // First visit: read the whole chat log history once.
   if (!r.data.scan.fullScan && !s.scanning) achScan(true);
 }
@@ -40,6 +41,8 @@ function drawAchieve() {
       <span class="dim" style="font-size:12.5px" id="ach-scan">${s.scanning ? 'Reading chat logs…' : sc.fullScan ? `${fmtNum(d.systems)} systems visited · logs read ${timeAgo(sc.lastScan)}` : 'Chat logs not read yet'}</span>
       <span style="flex:1"></span>
       <button class="btn btn-ghost" id="ach-rescan" ${raw(s.scanning ? 'disabled' : '')}>Read chat logs again</button></div>
+    ${(s.scores || []).some(x => x.score !== null) ? html`<div class="panel" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="dim" style="font-size:12.5px;margin-right:4px">Achievement score</span>
+      ${s.scores.filter(x => x.score !== null).sort((a, b) => b.score - a.score).map(x => html`<span class="badge" title="${x.title ? 'Shows the title “' + x.title + '” in game' : 'No title picked in game'}"><img src="${portrait(x.id, 32)}" width="16" height="16" style="vertical-align:-3px;border-radius:3px" alt=""> ${x.name} · ★ ${fmtNum(x.score)}${x.title ? html` · “${x.title}”` : ''}</span>`)}</div>` : ''}
     ${s.who === '*' ? html`<div class="notice" style="margin-bottom:12px">Showing every pilot together. Achievements count per pilot in game, so pick a pilot above to see what they still need.</div>` : ''}
     <div class="grid grid-2" style="align-items:start">
       ${d.empires.map(e => html`<div class="panel ach-card"><div style="display:flex;align-items:center;gap:10px"><img src="https://images.evetech.net/corporations/${e.corp}/logo?size=64" width="36" height="36" alt="">

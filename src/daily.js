@@ -33,7 +33,8 @@ const NEWS_EVERY = 30 * 60000;
 const UA = 'EVE-Toolkit-Desktop (in-game contact: Mr Frank)';
 
 const DEFAULTS = { enabled: true, resetAlert: true, reminder: true, reminderHours: 3, monthly: true, tqUp: true, longDowntime: true,
-  news: true, newsKinds: { login: true, sp: true, free: true, sale: false, event: true } };
+  news: true, newsKinds: { login: true, sp: true, free: true, sale: false, event: true },
+  evStart: true, evEnding: true, evEndingDays: 2, dtWarn: false, dtMins: 15 };
 
 const cfg = () => { const s = store.get().settings.daily || {}; return { ...DEFAULTS, ...s, newsKinds: { ...DEFAULTS.newsKinds, ...(s.newsKinds || {}) } }; };
 function state() {
@@ -161,6 +162,41 @@ function endDate(item) {
   return at;
 }
 
+/** When an event starts, if the item says ("starts 12 December", "from 3rd June", "begins on December 12"). */
+function startDate(item) {
+  const t = item.title + ' ' + item.text;
+  const mon = MONTHS.join('|');
+  let m = new RegExp(`(?:starts?|starting|begins?|beginning|from|kicks off|launches)\\s+(?:on\\s+)?(?:(\\d{1,2}):(\\d{2})\\s*(?:UTC|EVE time)?\\s+on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(${mon})(?:\\s+(\\d{4}))?`, 'i').exec(t);
+  let day, mi, year, hh = RESET_H, mm = 0;
+  if (m) { if (m[1]) { hh = +m[1]; mm = +m[2]; } day = +m[3]; mi = MONTHS.indexOf(m[4].toLowerCase()); year = m[5] ? +m[5] : null; }
+  else if ((m = new RegExp(`(?:starts?|starting|begins?|beginning|from|kicks off|launches)\\s+(?:on\\s+)?(${mon})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?`, 'i').exec(t))) { mi = MONTHS.indexOf(m[1].toLowerCase()); day = +m[2]; year = m[3] ? +m[3] : null; }
+  else return null;
+  const base = item.pub || Date.now();
+  if (!year) year = new Date(base).getUTCFullYear();
+  let at = Date.UTC(year, mi, day, hh, mm);
+  if (at < base - 30 * 86400000) at = Date.UTC(year + 1, mi, day, hh, mm);
+  return at;
+}
+
+/** Reminders for events in the news: when one starts, and a few days before it ends. */
+function eventReminders(c, s, notify, now = Date.now()) {
+  const sent = s.alerted.events = s.alerted.events || {};
+  for (const i of s.news.items || []) {
+    if (!i.kinds || !i.kinds.some(k => ['event', 'login', 'sp'].includes(k) && c.newsKinds[k] !== false)) continue;
+    if (c.evStart && i.startsAt && i.startsAt <= now && now - i.startsAt < 6 * 3600000 && !sent['s:' + i.id]) {
+      sent['s:' + i.id] = now;
+      notify('Event starting', i.title + (i.endsAt ? ` (until ${new Date(i.endsAt).toUTCString().slice(5, 16)})` : ''), 'events');
+    }
+    const lead = c.evEndingDays * 86400000;
+    if (c.evEnding && i.endsAt && i.endsAt > now && i.endsAt - now <= lead && (!i.startsAt || i.startsAt < now) && !sent['e:' + i.id]) {
+      sent['e:' + i.id] = now;
+      const left = i.endsAt - now, h = Math.round(left / 3600000);
+      notify('Event ending soon', `${i.title} ends in ${h >= 36 ? Math.round(h / 24) + ' days' : h + ' hours'}. Last chance to claim anything you're owed.`, 'events');
+    }
+  }
+  for (const [k, v] of Object.entries(sent)) if (now - v > 60 * 86400000) delete sent[k];
+}
+
 function newsItems() {
   const now = Date.now();
   return (state().news.items || []).map(i => {
@@ -188,7 +224,7 @@ async function fetchNews(force = false) {
     if ((s.news.items || []).length) { s.news.error = lastErr.message; s.news.errorAt = Date.now(); return { items: newsItems(), fresh: [], error: lastErr.message }; }
     throw lastErr;
   }
-  const items = parsed.slice(0, 30).map(i => ({ ...i, kinds: classify(i), endsAt: endDate(i) }));
+  const items = parsed.slice(0, 30).map(i => ({ ...i, kinds: classify(i), endsAt: endDate(i), startsAt: startDate(i) }));
   const firstRun = !s.news.at;
   const seen = new Set(s.news.seen);
   let fresh = firstRun ? [] : items.filter(i => !seen.has(i.id));
@@ -253,6 +289,12 @@ async function tick(notify) {
       }
       if (risk.length) notify('Monthly track at risk', risk.slice(0, 3).map(r => `${r.name} needs ${r.stepsLeft} more day${r.stepsLeft === 1 ? '' : 's'}, ${r.daysLeft} left`).join('; '), 'daily');
     }
+    // Downtime warning, a few minutes before 11:00
+    if (c.dtWarn && minsToReset <= c.dtMins && minsToReset > 0 && s.alerted.dtWarn !== today) {
+      s.alerted.dtWarn = today;
+      notify('Downtime soon', `Tranquility goes down in ${Math.max(1, Math.round(minsToReset))} minutes (11:00 EVE time). Dock up or get safe.`, 'events');
+    }
+    try { eventReminders(c, s, notify, now); } catch (e) { diag.warn('daily', 'events: ' + e.message); }
     // News every 30 minutes.
     if (c.news) {
       try {
@@ -281,11 +323,13 @@ function status() {
 function save(next) {
   const cur = cfg(); const d = store.get();
   const out = { ...cur };
-  for (const k of ['enabled', 'resetAlert', 'reminder', 'monthly', 'tqUp', 'longDowntime', 'news']) if (typeof next[k] === 'boolean') out[k] = next[k];
+  for (const k of ['enabled', 'resetAlert', 'reminder', 'monthly', 'tqUp', 'longDowntime', 'news', 'evStart', 'evEnding', 'dtWarn']) if (typeof next[k] === 'boolean') out[k] = next[k];
+  if (next.evEndingDays !== undefined) out.evEndingDays = Math.max(1, Math.min(7, Math.round(Number(next.evEndingDays) || 2)));
+  if (next.dtMins !== undefined) out.dtMins = Math.max(5, Math.min(60, Math.round(Number(next.dtMins) || 15)));
   if (next.reminderHours !== undefined) out.reminderHours = Math.max(0.5, Math.min(12, Number(next.reminderHours) || 3));
   if (next.newsKinds && typeof next.newsKinds === 'object') for (const k of Object.keys(DEFAULTS.newsKinds)) if (typeof next.newsKinds[k] === 'boolean') out.newsKinds[k] = next.newsKinds[k];
   d.settings.daily = out; store.save('daily');
   return out;
 }
 
-module.exports = { tick, status, save, setDone, setAllDone, setTrack, setGoals, tickGoal, fetchNews, _t: { dayKey, monthKey, nextReset, daysLeftInMonth, parseRss, classify, endDate } };
+module.exports = { tick, status, save, setDone, setAllDone, setTrack, setGoals, tickGoal, fetchNews, _t: { dayKey, monthKey, nextReset, daysLeftInMonth, parseRss, classify, endDate, startDate, eventReminders } };

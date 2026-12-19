@@ -2,6 +2,17 @@
 
 ## Next release
 
+- Military Campaigns (Tools → Pilots): the empire campaigns running now, each objective with who issues it, how you add to it (missions, mining, FW complexes, manufacturing…), what it pays in ISK and LP, the per-pilot cap, progress and how many pilots are in. Pilots who share **Military campaign activity** (a new tick box when signing in) show what they've committed to and put in. An alert when a new objective opens. If you use your own Client ID, add esi.activity.char:read to it first.
+- Raidable Skyhooks (Tools → Intel): skyhooks open to theft now or soon, with the window, security, and jumps from your nearest pilot, and an optional alert when one opens within a few jumps.
+- Achievement score and in-game title on the pilot page, the pilot card and the Achievements page.
+- Fit stats: faction synchronizer rigs show how many matching faction modules are fitted and how far that has pushed the rig's bonuses.
+- Route Planner: avoid whole regions or constellations, low-sec, null-sec or wormhole space, and systems with 3, 5, 10 or 20+ ship kills in the last hour. The avoid settings are remembered.
+- PI alerts: separate lead times for storage filling and factories running dry, how many reminders and how far apart, **It's fine** on a colony (quiet until it changes in game), and snooze for 2 hours to a week.
+- Event reminders (Daily rewards): an alert when an event from EVE news starts and a few days before it ends, and an optional warning before downtime.
+- Sell Plan (Tools → Market): paste items and see where each sells best after your sales tax and broker fee, into a buy order or listed as a sell order, across the trade hubs, with what to haul where.
+- Loot Split (Tools → Finance): price a fleet's loot, take a buyback discount and corp cut, and split the rest by minutes in fleet or shares. Fill the members from a tracked fleet and copy the payouts.
+- Live Mining (Tools → Industry): m³ an hour and ISK an hour for each pilot as you mine, by ore, with residue, read from EVE's game logs.
+- New game data (campaigns and titles) is read on the next game data refresh.
 - Achievements (Tools → Navigation): progress on Blessed Pilgrim, State Surveyor, Federal Cartographer and Tribal Trailblazer (every system in each empire's regions), all four together, Historic Wanderer, Stellar Explorations and Home of High-Sec, per pilot. Visited systems come from EVE's Local chat logs (the whole history the first time, then new lines every minute) and where your pilots are. Each empire shows the regions and what's left by security, the systems left can be ticked by hand, and **Plan a tour** routes from where your pilot is to the nearest systems still needed, keeping to high-sec only, no null-sec or anywhere, and avoiding ganking spots. **Send the next stops to EVE** puts every jump in the autopilot.
 - Route Planner: High-sec only and No null-sec settings.
 - Landmarks are read from the game data (refresh it in Settings → Game data when asked).

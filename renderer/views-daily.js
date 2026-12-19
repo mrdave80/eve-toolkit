@@ -79,7 +79,7 @@ function drawDaily(d) {
         ${d.news.length ? html`<table><tbody>${d.news.slice(0, 15).map(n => html`<tr style="${raw(n.active ? '' : 'opacity:.6')}"><td>
             <div><a href="#" data-ext="${n.link}">${n.title}</a></div>
             <div style="margin-top:3px">${n.kinds.map(k => html`<span class="badge ${k === 'login' || k === 'sp' ? 'green' : k === 'free' ? 'accent' : ''}" style="margin-right:4px">${NEWS_KIND_LABELS[k]}</span>`)}
-              <span class="dim" style="font-size:11.5px">${fmtDay(n.pub)}${n.endsAt ? ' · until ' + fmtDate(n.endsAt) : ''}</span></div></td></tr>`)}</tbody></table>`
+              <span class="dim" style="font-size:11.5px">${fmtDay(n.pub)}${n.startsAt && n.startsAt > Date.now() ? ' · starts ' + fmtDate(n.startsAt) : ''}${n.endsAt ? ' · until ' + fmtDate(n.endsAt) : ''}</span></div></td></tr>`)}</tbody></table>`
           : html`<div class="empty" style="padding:24px">Click <b>Check now</b> to read the latest EVE news.</div>`}
       </div>
     </div>
@@ -93,10 +93,13 @@ function drawDaily(d) {
           <label class="check"><input type="checkbox" id="dl-rem" ${raw(c.reminder ? 'checked' : '')}> Remind me about unticked pilots
             <input type="number" id="dl-hrs" min="0.5" max="12" step="0.5" value="${c.reminderHours}" style="width:64px;margin:0 6px;background:var(--bg-2);border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:3px 6px;font:inherit;color-scheme:dark"> hours before reset</label>
           <label class="check"><input type="checkbox" id="dl-month" ${raw(c.monthly ? 'checked' : '')}> Warn when a pilot's monthly track is at risk</label>
+          <label class="check"><input type="checkbox" id="dl-dt" ${raw(c.dtWarn ? 'checked' : '')}> Warn me <input type="number" id="dl-dtm" min="5" max="60" step="5" value="${c.dtMins || 15}" style="width:56px;margin:0 6px;background:var(--bg-2);border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:3px 6px;font:inherit;color-scheme:dark"> minutes before downtime</label>
         </div>
         <div>
           <label class="check"><input type="checkbox" id="dl-newson" ${raw(c.news ? 'checked' : '')}> Alert on new EVE news about:</label>
           <div style="padding-left:24px">${Object.entries(NEWS_KIND_LABELS).map(([k, l]) => html`<label class="check" style="display:inline-flex;margin:0 14px 6px 0"><input type="checkbox" data-dl-kind="${k}" ${raw(c.newsKinds[k] ? 'checked' : '')}> ${l}</label>`)}</div>
+          <label class="check" style="margin-top:6px"><input type="checkbox" id="dl-evs" ${raw(c.evStart !== false ? 'checked' : '')}> Remind me when an event in the news starts</label>
+          <label class="check"><input type="checkbox" id="dl-eve" ${raw(c.evEnding !== false ? 'checked' : '')}> …and <input type="number" id="dl-eved" min="1" max="7" value="${c.evEndingDays || 2}" style="width:56px;margin:0 6px;background:var(--bg-2);border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:3px 6px;font:inherit;color-scheme:dark"> days before it ends</label>
           <div class="dim" style="font-size:12px;margin-top:6px">Alerts use your Windows notification settings. To get them on your phone, turn on "Daily reset, login rewards…" in Settings → Phone alerts.</div>
         </div>
       </div>
@@ -115,6 +118,7 @@ function drawDaily(d) {
   $('#dl-save').onclick = async () => {
     const r = await api.daily.save({ tqUp: $('#dl-tq').checked, longDowntime: $('#dl-long').checked, resetAlert: $('#dl-reset-a').checked, reminder: $('#dl-rem').checked,
       reminderHours: Number($('#dl-hrs').value), monthly: $('#dl-month').checked, news: $('#dl-newson').checked,
+      dtWarn: $('#dl-dt').checked, dtMins: Number($('#dl-dtm').value), evStart: $('#dl-evs').checked, evEnding: $('#dl-eve').checked, evEndingDays: Number($('#dl-eved').value),
       newsKinds: Object.fromEntries([...document.querySelectorAll('[data-dl-kind]')].map(x => [x.dataset.dlKind, x.checked])) });
     toast(r.ok ? 'Saved' : (r.error || 'Could not save'), !r.ok);
   };

@@ -256,12 +256,16 @@ function piWatchBlock(p) {
   for (const d of s.dry.slice(0, 3)) warn.push(html`<span class="badge ${Date.parse(d.at) - now < 6 * 3600000 ? 'red' : 'gold'}">Out of ${d.item} ${when(d.at)}</span>`);
   for (const f of s.idle.slice(0, 3)) if (!s.dry.length) warn.push(html`<span class="badge gold" title="No cycle started in two cycle lengths">${f} factory idle</span>`);
   const snoozed = state.piSnooze && state.piSnooze[p.planetId] > now;
+  const acked = state.piAck && s.lastUpdate && state.piAck[p.planetId] === String(s.lastUpdate);
   return html`<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
     <span class="dim" style="font-size:12px">Storage ${fmtNum(s.storage.used)} / ${fmtNum(s.storage.cap)} m³ (${s.storage.pct}%)</span>
     ${warn.length ? warn : html`<span class="badge green">No problems in the next ${s.horizonH} h</span>`}
     <span style="flex:1"></span>
     <span class="dim" style="font-size:11.5px" title="ESI updates a colony only when you open it in game">From your last visit ${s.staleHours < 1 ? 'under an hour' : s.staleHours + ' h'} ago</span>
-    ${warn.length ? html`<button class="btn btn-ghost" style="padding:1px 8px;font-size:11.5px" data-pi-snooze="${p.planetId}" data-h="${snoozed ? 0 : 12}">${snoozed ? 'Unsnooze' : 'Snooze 12 h'}</button>` : ''}</div>`;
+    ${warn.length ? (acked ? html`<span class="badge">Marked fine</span><button class="btn btn-ghost" style="padding:1px 8px;font-size:11.5px" data-pi-ack="${p.planetId}" data-lu="">Alert me again</button>`
+      : html`<button class="btn btn-ghost" style="padding:1px 8px;font-size:11.5px" data-pi-ack="${p.planetId}" data-lu="${s.lastUpdate}" title="No alerts for this colony until it changes in game">It's fine</button>
+      ${snoozed ? html`<button class="btn btn-ghost" style="padding:1px 8px;font-size:11.5px" data-pi-snooze="${p.planetId}" data-h="0">Unsnooze</button>`
+        : html`<select class="crumb-select" style="width:auto;font-size:11.5px;padding:1px 6px" data-pi-snoozesel="${p.planetId}"><option value="">Snooze…</option>${[[2, '2 h'], [12, '12 h'], [24, '1 day'], [72, '3 days'], [168, '1 week']].map(([h, l]) => html`<option value="${h}">${l}</option>`)}</select>`}`) : ''}</div>`;
 }
 function summariseFactories(f) {
   const m = new Map();
@@ -287,7 +291,18 @@ function wirePiSnooze(redraw) {
   document.querySelectorAll('[data-pi-snooze]').forEach(b => b.onclick = async () => {
     const r = await api.piWatch.snooze(Number(b.dataset.piSnooze), Number(b.dataset.h));
     if (!r.ok) return toast(r.error, true);
-    state.piSnooze = r.data; toast(Number(b.dataset.h) ? 'Alerts for this colony snoozed for 12 hours' : 'Alerts back on'); redraw();
+    state.piSnooze = r.data; toast('Alerts back on'); redraw();
+  });
+  document.querySelectorAll('[data-pi-snoozesel]').forEach(sel => sel.onchange = async () => {
+    const h = Number(sel.value); if (!h) return;
+    const r = await api.piWatch.snooze(Number(sel.dataset.piSnoozesel), h);
+    if (!r.ok) return toast(r.error, true);
+    state.piSnooze = r.data; toast(`Alerts for this colony snoozed for ${h >= 24 ? h / 24 + ' day' + (h > 24 ? 's' : '') : h + ' hours'}`); redraw();
+  });
+  document.querySelectorAll('[data-pi-ack]').forEach(b => b.onclick = async () => {
+    const r = await api.piWatch.ack(Number(b.dataset.piAck), b.dataset.lu || null);
+    if (!r.ok) return toast(r.error, true);
+    state.piAck = r.data; toast(b.dataset.lu ? 'No alerts for this colony until it changes in game' : 'Alerts back on'); redraw();
   });
 }
 

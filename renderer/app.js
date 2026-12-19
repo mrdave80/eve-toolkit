@@ -437,8 +437,12 @@ async function renderSettings() {
         <label class="check"><input type="checkbox" id="s-notif" ${raw(st.notifications ? 'checked' : '')}> Windows notifications when a skill queue is empty, paused or has under 24 hours left</label>
  <label class="check"><input type="checkbox" id="s-ind" ${raw(st.notifyIndustry !== false ? 'checked' : '')}> Notify when industry jobs finish or all manufacturing slots are idle</label>
         <label class="check"><input type="checkbox" id="s-pi" ${raw(st.notifyPlanets !== false ? 'checked' : '')}> Notify when planetary extractors are about to stop</label>
-        <div style="padding-left:26px;margin:-4px 0 8px" class="dim">…and when PI storage will fill or factories will run out, <input type="number" id="s-piw-h" min="1" max="48" value="${(st.piWatch && st.piWatch.leadHours) || 6}" style="width:56px;background:var(--bg-2);border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:2px 6px;color-scheme:dark"> hours ahead
-          <label class="check" style="display:inline-flex;margin:0 0 0 12px"><input type="checkbox" id="s-piw-r" ${raw(!st.piWatch || st.piWatch.reminders !== false ? 'checked' : '')}> remind me twice if it isn't fixed</label></div>
+        ${(() => { const pw = st.piWatch || {}, lead = pw.leadHours || 6, rem = typeof pw.reminders === 'number' ? pw.reminders : pw.reminders === false ? 0 : 2;
+          const num = (id, v, min, max) => html`<input type="number" id="${id}" min="${min}" max="${max}" value="${v}" style="width:56px;background:var(--bg-2);border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:2px 6px;color-scheme:dark">`;
+          return html`<div style="padding-left:26px;margin:-4px 0 8px;display:grid;gap:5px" class="dim">
+          <span><label class="check" style="display:inline-flex;margin:0"><input type="checkbox" id="s-piw-full" ${raw(pw.full !== false ? 'checked' : '')}> PI storage will fill</label>, ${num('s-piw-hf', pw.leadFull || lead, 1, 72)} hours ahead</span>
+          <span><label class="check" style="display:inline-flex;margin:0"><input type="checkbox" id="s-piw-dry" ${raw(pw.dry !== false ? 'checked' : '')}> factories will run out of input</label>, ${num('s-piw-hd', pw.leadDry || lead, 1, 72)} hours ahead</span>
+          <span>If it isn't fixed, remind me ${num('s-piw-rn', rem, 0, 10)} more time(s), every ${num('s-piw-rh', pw.remindHours || 6, 1, 48)} hours. Alerts clear themselves once the colony changes in game.</span></div>`; })()}
         <div class="dim" style="margin:12px 0 6px">Also alert me about:</div>
         <div class="pi-chips" style="margin-bottom:12px">${[['wars', 'War declarations'], ['corpApps', 'Corp applications & membership'], ['contracts', 'Contracts'], ['orders', 'Orders filled / expired'], ['undercut', 'Undercuts (every 30 min)'], ['kills', 'Kill reports'], ['cloneJump', 'Jump clone ready'], ['fatigue', 'Jump fatigue cleared'], ['incursions', 'Incursions near my pilots']].map(([k, l]) => html`<label class="check" style="margin:0 14px 6px 0"><input type="checkbox" data-alert="${k}" ${raw((st.alerts || {})[k] !== false ? 'checked' : '')}> ${l}</label>`)}</div>
         <div class="field"><label for="s-incj">Incursion alert range (jumps from any pilot)</label><input id="s-incj" type="number" min="1" max="30" value="${st.incursionJumps || 10}" style="max-width:140px"></div>
@@ -538,7 +542,7 @@ async function renderSettings() {
       pilotGroups: Object.fromEntries([...document.querySelectorAll('[data-pgroup]')].map(x => [x.dataset.pgroup, x.value.trim()]))
     });
     if (!r.ok) return toast(r.error, true);
-    await api.piWatch.cfg({ leadHours: Number($('#s-piw-h').value), reminders: $('#s-piw-r').checked });
+    await api.piWatch.cfg({ full: $('#s-piw-full').checked, dry: $('#s-piw-dry').checked, leadFull: Number($('#s-piw-hf').value), leadDry: Number($('#s-piw-hd').value), reminders: Number($('#s-piw-rn').value), remindHours: Number($('#s-piw-rh').value) });
     state.settings = (await api.getSettings()).data || r.data;
     toast('Settings saved');
     renderSettings();
@@ -590,7 +594,8 @@ const SCOPE_CHOICES = [
   ['social', 'LP, research agents, medals and FW', 'LP stores, datacore points, faction warfare stats', true],
   ['mail', 'Mail and calendar', 'The mail inbox, alerts for new mail, op invites', false],
   ['contacts', 'Contacts and standings', 'Who is blue or red in Local and on intel', false],
-  ['corpjobs', 'Corp industry jobs', 'Corp jobs on the industry board (needs a corp role)', false]
+  ['corpjobs', 'Corp industry jobs', 'Corp jobs on the industry board (needs a corp role)', false],
+  ['campaigns', 'Military campaign activity', 'Your own campaign objectives and what you have put in. If you use your own Client ID, tick esi.activity.char:read on it first', false]
 ];
 function pickScopes(corp, pilot) {
   return new Promise(resolve => {
@@ -703,6 +708,8 @@ function viewSummary(o, c) {
           ${o.online ? (o.online.online ? raw('<span class="badge green">Online</span>') : html`<span class="badge">Last login ${fmtDate(o.online.last_login)}</span>`) : ''}
           ${sec !== null && sec !== undefined ? html`<span class="badge ${sec < 0 ? 'red' : 'accent'}">Sec ${sec.toFixed(2)}</span>` : ''}
           ${o.birthday ? html`<span class="badge">Born ${fmtDay(o.birthday)}</span>` : ''}
+          ${o.gameTitle ? html`<span class="badge accent" title="The title this pilot shows in game">“${o.gameTitle}”</span>` : ''}
+          ${o.achievementScore !== null && o.achievementScore !== undefined ? html`<a href="#" class="badge" data-goto-tool="t-achieve" title="Achievement score. Open the achievements helper">★ ${fmtNum(o.achievementScore)} achievement points</a>` : ''}
           <a href="#" class="badge" data-link="https://zkillboard.com/character/${c.id}/">zKillboard ↗</a>
           <a href="#" class="badge" data-link="https://evewho.com/character/${c.id}">EveWho ↗</a>
           <button class="badge" data-export-audit="${c.id}" style="cursor:pointer" title="Save a snapshot file to send to your corp's leadership">⇪ Export audit for corp</button>
@@ -1072,6 +1079,8 @@ document.addEventListener('click', e => {
   if (xr && !t.closest('a,button,input,select,textarea,label')) { toggleX(xr); return; }
   const link = t.closest('[data-link]');
   if (link) { e.preventDefault(); api.openLink(link.dataset.link); return; }
+  const gt = t.closest('[data-goto-tool]');
+  if (gt) { e.preventDefault(); state.toolsTab = gt.dataset.gotoTool; go('tools'); return; }
   const side = t.closest('.side-link');
   if (side) { if (side.dataset.view === 'corp') corpState.directors = null; go(side.dataset.view); return; }
   const ch = t.closest('.char-item');
@@ -1245,7 +1254,7 @@ api.onUpdate(showUpdateBanner);
   state.settings = s.ok ? s.data : {};
   applyTheme(state.settings.theme, state.settings.themeAccent);
   setStreamer(!!state.settings.streamer, false);
-  if (api.piWatch) api.piWatch.cfg().then(r => { if (r.ok) state.piSnooze = r.data.snooze; });
+  if (api.piWatch) api.piWatch.cfg().then(r => { if (r.ok) { state.piSnooze = r.data.snooze; state.piAck = r.data.ack || {}; } });
   { const b = document.getElementById('streamer-btn'); if (b) b.onclick = () => setStreamer(!document.documentElement.hasAttribute('data-streamer')); }
   { const h = document.getElementById('help-btn'); if (h) h.onclick = () => openHelp(); }
   if (typeof initAlerts === 'function') initAlerts();

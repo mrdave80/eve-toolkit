@@ -328,25 +328,43 @@ async function checkPlanets(c, data) {
    Up to two reminders, six hours apart, while it stays unfixed. Colonies can be snoozed. */
 function piWatchAlerts(c, data, p) {
   const sim = p.sim; if (!sim) return;
-  const cfg = { leadHours: 6, reminders: true, ...(data.settings.piWatch || {}) };
+  const cfg = piCfg(data.settings);
   if (cfg.enabled === false) return;
   const snooze = (data.settings.piSnooze || {})[p.planetId];
   if (snooze && snooze > Date.now()) return;
-  const lead = Date.now() + cfg.leadHours * 3600000;
+  // "It's fine": quiet until the colony changes in game (a new last update)
+  const ack = (data.settings.piAck || {})[p.planetId];
+  if (ack && ack === sim.lastUpdate) return;
+  const hrs = t => Math.max(1, Math.round((t - Date.now()) / 3600000));
   const issues = [];
-  if (sim.storage.fullAt && Date.parse(sim.storage.fullAt) <= lead) issues.push(['full', Date.parse(sim.storage.fullAt) <= Date.now() ? `Storage on ${p.name} is full.` : `Storage on ${p.name} fills up in ${Math.max(1, Math.round((Date.parse(sim.storage.fullAt) - Date.now()) / 3600000))} h.`]);
-  for (const d of sim.dry) if (Date.parse(d.at) <= lead) issues.push(['dry:' + d.item, Date.parse(d.at) <= Date.now() ? `Factories on ${p.name} have run out of ${d.item}.` : `Factories on ${p.name} run out of ${d.item} in ${Math.max(1, Math.round((Date.parse(d.at) - Date.now()) / 3600000))} h.`]);
+  const fullAt = sim.storage.fullAt && Date.parse(sim.storage.fullAt);
+  if (cfg.full && fullAt && fullAt <= Date.now() + cfg.leadFull * 3600000) issues.push(['full', fullAt <= Date.now() ? `Storage on ${p.name} is full.` : `Storage on ${p.name} fills up in ${hrs(fullAt)} h.`]);
+  if (cfg.dry) for (const d of sim.dry) { const at = Date.parse(d.at); if (at <= Date.now() + cfg.leadDry * 3600000) issues.push(['dry:' + d.item, at <= Date.now() ? `Factories on ${p.name} have run out of ${d.item}.` : `Factories on ${p.name} run out of ${d.item} in ${hrs(at)} h.`]); }
   for (const [kind, msg] of issues) {
     const key = `piw:${p.planetId}:${kind}:${sim.lastUpdate}`;
     const ev = data.seenEvents || {};
     if (!seen(data, key)) { notify(c.name, msg, 'planets', c.id); continue; }
-    if (!cfg.reminders) continue;
-    for (const r of [1, 2]) {
-      const prev = ev[r === 1 ? key : key + ':r1'];
-      if (prev && Date.now() - prev > 6 * 3600000 && !ev[key + ':r' + r]) { seen(data, key + ':r' + r); notify(c.name, msg + ' (reminder)', 'planets', c.id); break; }
+    for (let r = 1; r <= cfg.reminders; r++) {
+      const prev = ev[r === 1 ? key : key + ':r' + (r - 1)];
+      if (ev[key + ':r' + r]) continue;
+      if (prev && Date.now() - prev > cfg.remindHours * 3600000) { seen(data, key + ':r' + r); notify(c.name, msg + ' (reminder)', 'planets', c.id); }
+      break;
     }
   }
 }
+/** PI watchdog settings, with older saves (leadHours, reminders: true/false) carried over. */
+function piCfg(st) {
+  const s = st.piWatch || {};
+  const lead = Number(s.leadHours) || 6;
+  const rem = typeof s.reminders === 'number' ? s.reminders : s.reminders === false ? 0 : 2;
+  return { enabled: s.enabled !== false, full: s.full !== false, dry: s.dry !== false, leadFull: Number(s.leadFull) || lead, leadDry: Number(s.leadDry) || lead, reminders: rem, remindHours: Number(s.remindHours) || 6 };
+}
+handle('pi:ack', (planetId, lastUpdate) => {
+  const s = store.get().settings; s.piAck = s.piAck || {};
+  if (lastUpdate) s.piAck[Number(planetId)] = String(lastUpdate); else delete s.piAck[Number(planetId)];
+  const keys = Object.keys(s.piAck); if (keys.length > 200) delete s.piAck[keys[0]];
+  store.save(); return s.piAck;
+});
 handle('pi:snooze', (planetId, hours) => {
   const s = store.get().settings; s.piSnooze = s.piSnooze || {};
   const h = Number(hours);
@@ -355,14 +373,19 @@ handle('pi:snooze', (planetId, hours) => {
   store.save(); return s.piSnooze;
 });
 handle('pi:watchCfg', cfg => {
-  const s = store.get().settings; const cur = { leadHours: 6, reminders: true, enabled: true, ...(s.piWatch || {}) };
+  const s = store.get().settings;
   if (cfg && typeof cfg === 'object') {
-    if (typeof cfg.enabled === 'boolean') cur.enabled = cfg.enabled;
-    if (typeof cfg.reminders === 'boolean') cur.reminders = cfg.reminders;
-    if (cfg.leadHours !== undefined) cur.leadHours = Math.max(1, Math.min(48, Number(cfg.leadHours) || 6));
+    const cur = piCfg(s);
+    for (const k of ['enabled', 'full', 'dry']) if (typeof cfg[k] === 'boolean') cur[k] = cfg[k];
+    const clamp = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Number(v) || d));
+    if (cfg.leadHours !== undefined) cur.leadFull = cur.leadDry = clamp(cfg.leadHours, 1, 72, 6);
+    if (cfg.leadFull !== undefined) cur.leadFull = clamp(cfg.leadFull, 1, 72, 6);
+    if (cfg.leadDry !== undefined) cur.leadDry = clamp(cfg.leadDry, 1, 72, 6);
+    if (cfg.reminders !== undefined) cur.reminders = typeof cfg.reminders === 'boolean' ? (cfg.reminders ? 2 : 0) : Math.max(0, Math.min(10, Math.round(Number(cfg.reminders) || 0)));
+    if (cfg.remindHours !== undefined) cur.remindHours = clamp(cfg.remindHours, 1, 48, 6);
     s.piWatch = cur; store.save();
   }
-  return { ...cur, snooze: s.piSnooze || {} };
+  return { ...piCfg(s), snooze: s.piSnooze || {}, ack: s.piAck || {} };
 });
 
 // ---------- Extra alerts: wars, corp apps, contracts, orders ----------
@@ -956,6 +979,7 @@ handle('places:addFav', p => places.addFav(p || {}));
 handle('places:removeFav', (kind, id) => places.removeFav(String(kind), id));
 handle('places:prepare', () => places.prepare());
 handle('nav:route', (a, b, o) => nav.route(a, b, o));
+handle('nav:jumpsFrom', (from, targets, max) => nav.jumpsFrom(Number(from), Array.isArray(targets) ? targets.slice(0, 5000) : [], Math.min(60, Number(max) || 40)));
 handle('couriers:find', o => couriers.find(o || {}));
 handle('map:region', (id, o) => livemap.region(id, o || {}));
 handle('map:universe', o => livemap.universe(o || {}));
@@ -1145,6 +1169,11 @@ handle('ui:pilots', async () => {
 const visits = require('./visits');
 const achievements = require('./achievements');
 handle('ach:progress', who => achievements.progress(String(who || '*')));
+// Achievement score and the title each pilot shows in game (public character info, compatibility date 2026-06-09)
+handle('ach:scores', async () => Promise.all((store.get().characters || []).map(async c => {
+  try { const p = await esi.get(`/characters/${c.id}/`); return { id: c.id, name: c.name, score: typeof p.achievement_score === 'number' ? p.achievement_score : null, title: p.character_title_id ? sde.charTitle(p.character_title_id) : null }; }
+  catch { return { id: c.id, name: c.name, score: null, title: null }; }
+})));
 handle('ach:scan', async full => visits.scan({ recentOnly: !full, onProgress: p => sendWin('ach:scanProgress', p) }));
 handle('ach:mark', (who, systemId, on) => { visits.mark(String(who), Number(systemId), !!on); return achievements.progress(String(who)); });
 handle('ach:targets', (key, who) => achievements.targetsFor(String(key), String(who || '*')).map(id => { const s = sde.system(id); return { id, name: s.name, region: s.region, security: s.security }; }));
@@ -1160,6 +1189,58 @@ handle('ach:locations', async () => {
   return out;
 });
 setTimeout(() => { try { visits.start(); } catch {} }, 20000);
+
+// ---------- Money tools: sell plan, fleet loot split, live mining ----------
+const moneytools = require('./moneytools');
+const livemine = require('./livemine');
+handle('money:sellPlan', (text, o) => moneytools.sellPlan(String(text || ''), o || {}));
+handle('money:lootSplit', o => moneytools.lootSplit(o || {}));
+handle('money:fleets', () => moneytools.trackedFleets());
+handle('lmine:start', o => livemine.start(o || {}));
+handle('lmine:stop', () => livemine.stop());
+handle('lmine:reset', () => livemine.reset());
+handle('lmine:snapshot', async () => { await livemine.refreshPrices(); return livemine.snapshot(); });
+let mineSent = 0;
+setInterval(() => {
+  if (!livemine.running()) return;
+  const changed = livemine.tick(path.join(intel.logsRoot(), 'Gamelogs'));
+  if (changed || Date.now() - mineSent > 15000) { mineSent = Date.now(); livemine.refreshPrices().then(() => sendWin('lmine:live', livemine.snapshot())).catch(() => {}); }
+}, 3000);
+
+// ---------- Military campaigns and raidable skyhooks ----------
+const campaigns = require('./campaigns');
+handle('camp:overview', () => campaigns.overview());
+handle('camp:skyhooks', () => campaigns.raidableSkyhooks());
+handle('camp:cfg', cfg => {
+  const s = store.get().settings; const cur = { newObjective: true, skyhooks: false, skyhookJumps: 5, ...(s.campaignAlerts || {}) };
+  if (cfg && typeof cfg === 'object') {
+    for (const k of ['newObjective', 'skyhooks']) if (typeof cfg[k] === 'boolean') cur[k] = cfg[k];
+    if (cfg.skyhookJumps !== undefined) cur.skyhookJumps = Math.max(0, Math.min(30, Math.round(Number(cfg.skyhookJumps) || 0)));
+    s.campaignAlerts = cur; store.save();
+  }
+  return cur;
+});
+async function campaignAlerts() {
+  const st = store.get().settings; if (!st.notifications) return;
+  const cfg = { newObjective: true, skyhooks: false, skyhookJumps: 5, ...(st.campaignAlerts || {}) };
+  if (cfg.newObjective) {
+    const fresh = await campaigns.checkNew();
+    if (fresh.length === 1) notify('New campaign objective', `${fresh[0].campaign}: ${fresh[0].title}. ${fresh[0].how}${fresh[0].corp ? ' for ' + fresh[0].corp : ''}.`, 'campaigns');
+    else if (fresh.length > 1) notify('New campaign objectives', `${fresh.length} new objectives: ${fresh.slice(0, 3).map(o => o.title).join(', ')}${fresh.length > 3 ? '…' : ''}`, 'campaigns');
+  }
+  if (cfg.skyhooks) {
+    const open = (await campaigns.raidableSkyhooks()).filter(s => s.open);
+    const data = store.get();
+    for (const s of open) {
+      const near = intel.nearest ? intel.nearest(s.systemId, cfg.skyhookJumps) : null;
+      if (!near) continue;
+      if (seen(data, `sky:${s.planetId}:${s.start}`)) continue;
+      notify(near.pilot || 'Skyhook open', `${s.planet || 'A skyhook'} in ${s.system} can be raided until ${new Date(s.end).toISOString().slice(11, 16)} EVE (${near.jumps} jumps from ${near.pilot}).`, 'campaigns', near.pilot);
+    }
+  }
+}
+setTimeout(() => campaignAlerts().catch(e => diag.warn('campaigns', e.message)), 90000);
+setInterval(() => { if (app.isReady()) campaignAlerts().catch(e => diag.warn('campaigns', e.message)); }, 20 * 60000);
 handle('ui:waypoints', async (charId, systemIds) => {
   const c = uiPilot(charId, 'esi-ui.write_waypoint.v1');
   const ids = (Array.isArray(systemIds) ? systemIds : []).map(Number).filter(Number.isInteger).slice(0, 60);

@@ -500,7 +500,7 @@ function analyseDscan(text) {
     structures: rows.filter(r => [65, 23, 40].includes(r.categoryId)).map(r => ({ name: r.name, type: r.type, km: r.km })) };
 }
 
-module.exports = { alertable,
+module.exports = { alertable, nearest,
   setListener: fn => { listener = fn; }, start, stop, restartIfEnabled, cfg, reports: () => reports, positions, channelsSeen, logsRoot,
   analyseLocal, analyseDscan, zkillStats, resetCombat, checkSpikes, spikes: () => spikes, localEvents: () => localEvents,
   setGameLogWanted: fn => { gameLogWanted = fn; }, running: () => !!timer, tickGameLogs: () => { try { tickCombat(); } catch {} }, _parseChatLine: parseChatLine, _findSystems: findSystems, _parseCombatLine: parseCombatLine, _isClear: isClear, _shipRole: shipRole, _jumpsBetween: jumpsBetween, _decode: decode

@@ -62,6 +62,7 @@ function fitStatsPanel(d) {
       ${s.rep.passive > 0.5 ? html`<span class="k">Passive shield</span><span>${fmtNum(Math.round(s.rep.passive))} HP/s at peak</span>` : ''}
       <span class="k">Speed</span><span>${fmtNum(Math.round(s.speed))} m/s${s.propOff ? html` <span class="dim">(${fmtNum(Math.round(s.propOff.speed))} without the prop module)</span>` : ''} · align ${s.align ? s.align.toFixed(1) + ' s' : '—'}</span>
       <span class="k">Signature</span><span>${fmtNum(Math.round(s.sig))} m${s.propOff ? html` <span class="dim">(${fmtNum(Math.round(s.propOff.sig))} without)</span>` : ''}</span>
+      ${s.sync ? html`<span class="k">Synchronizer</span><span>${s.sync.name}${s.sync.matching !== null ? html` · <b>${s.sync.matching}</b> matching faction module${s.sync.matching === 1 ? '' : 's'}, rig bonuses at ${s.sync.bonus}% (${s.sync.base}% bare)` : ''}</span>` : ''}
       <span class="k">Targeting</span><span>${fmtNum(Math.round(s.lockRange / 1000))} km · ${fmtNum(Math.round(s.scanRes))} mm scan res${s.maxTargets ? ` · ${Math.round(s.maxTargets)} targets` : ''}</span></div>
     ${viol.length ? html`<div class="notice" style="margin:10px 0 0">${[...new Set(viol.map(v => VIOL[v.type]))].join('. ')}.</div>` : ''}
     <div class="dim" style="font-size:11.5px;margin-top:8px">Modules run as the game would set them on import, with drones up to your bandwidth. Calculated with <a href="#" data-link="https://eveship.fit">EVEShip.fit</a>’s open-source engine.</div></div>`;

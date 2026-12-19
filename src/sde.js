@@ -190,6 +190,20 @@ async function buildFromZip(file, build) {
     out.landmarks.push([Number(l._key), en(l.name), en(l.description).slice(0, 600), Number(l.locationID) || 0]);
   });
   out.landmarksRead = !!entries.landmarks;
+  // Military campaigns (Dec 2026): what each campaign and objective is, who issues it and what it pays.
+  out.campaigns = {}; out.campaignObjectives = {}; out.charTitles = {};
+  if (entries.militaryCampaigns) await eachLine(zip, entries.militaryCampaigns, c => {
+    const a = c.annotations || {};
+    out.campaigns[c._key] = [en(c.title), en(c.subtitle).slice(0, 300), Number((c.issuer || {}).factionID) || 0, Number(c.targetProgress) || 0, String(a.race || ''), Number(a.uiIndex) || 0];
+  });
+  if (entries.militaryCampaignObjectives) await eachLine(zip, entries.militaryCampaignObjectives, o => {
+    const r = o.rewards || {}, isk = r.isk || {}, lp = r.lp || {};
+    const how = (o.contributionMethodConfiguration || {}).name || '';
+    out.campaignObjectives[o._key] = [String(o.campaignID || ''), en(o.title), en(o.subtitle).slice(0, 300), String(o.careerPath || ''), Number(o.targetProgress) || 0, Number(o.maxProgressPerParticipant) || 0,
+      Number((o.issuer || {}).corporationID) || 0, String(how), [Number(isk.amountPerInterval) || 0, Number(isk.progressInterval) || 0], [Number(lp.amountPerInterval) || 0, Number(lp.progressInterval) || 0]];
+  });
+  if (entries.characterTitles) await eachLine(zip, entries.characterTitles, t => { out.charTitles[t._key] = en(t.name); });
+  out.campaignsRead = !!entries.militaryCampaigns;
   zip.close();
   return out;
 }
@@ -211,7 +225,7 @@ async function check() {
   if (status.state === 'downloading' || status.state === 'building') return { state: 'busy' };
   if (!db) return { state: 'missing' };
   const have = db.build;
-  if (!hasFull() || !hasPlanets() || db.certsRead === undefined || db.landmarksRead === undefined) return { state: 'incomplete', build: have };
+  if (!hasFull() || !hasPlanets() || db.certsRead === undefined || db.landmarksRead === undefined || db.campaignsRead === undefined) return { state: 'incomplete', build: have };
   try {
     const { build, released } = await latestBuild();
     if (build && Number(build) > Number(have)) return { state: 'outdated', build: have, latest: build, released };
@@ -245,7 +259,7 @@ async function update({ force = false } = {}) {
   try {
     setStatus({ state: 'checking', progress: 0, message: 'Checking for the latest game data…' });
     const { build } = await latestBuild();
-    if (!force && db && db.build === build && hasFull() && db.planets && Object.keys(db.planets).length && db.certsRead !== undefined && db.landmarksRead !== undefined) { setStatus({ state: 'ready', message: 'Game data is up to date.' }); return info(); }
+    if (!force && db && db.build === build && hasFull() && db.planets && Object.keys(db.planets).length && db.certsRead !== undefined && db.landmarksRead !== undefined && db.campaignsRead !== undefined) { setStatus({ state: 'ready', message: 'Game data is up to date.' }); return info(); }
     const file = await download(build);
     setStatus({ state: 'building', progress: 0, message: 'Building local database…' });
     const out = await buildFromZip(file, build);
@@ -416,6 +430,16 @@ const gates = id => need().gates[id] || [];
 const allSystems = () => need().systems;
 /** Historic landmarks from the game data: { id, name, description, systemId, system, region }. */
 const landmarks = () => { const d = need(); return (d.landmarks || []).map(([id, name, description, systemId]) => { const sy = systemId ? system(systemId) : null; return { id, name, description, systemId: systemId || null, system: sy ? sy.name : null, region: sy ? sy.region : null, security: sy ? sy.security : null }; }); };
+/** Military campaign definitions: { campaigns: {id: {...}}, objectives: {id: {...}} }. */
+function campaignDefs() {
+  const d = need();
+  const camps = {}, objs = {};
+  for (const [id, [title, subtitle, factionId, target, race, ui]] of Object.entries(d.campaigns || {})) camps[id] = { id, title, subtitle, factionId, faction: (d.factions || {})[factionId] || '', target, race, ui };
+  for (const [id, [campaignId, title, subtitle, career, target, maxPer, corpId, how, isk, lp]] of Object.entries(d.campaignObjectives || {}))
+    objs[id] = { id, campaignId, title, subtitle, career, target, maxPer, corpId, corp: ((d.npcCorps || {})[corpId] || [])[0] || '', how, isk: { amount: isk[0], per: isk[1] }, lp: { amount: lp[0], per: lp[1] } };
+  return { campaigns: camps, objectives: objs, read: d.campaignsRead !== undefined };
+}
+const charTitle = id => { try { return (need().charTitles || {})[id] || null; } catch { return null; } };
 const hasLandmarks = () => { try { return need().landmarksRead !== undefined; } catch { return false; } };
 /** Agent finder data, or null when the game data predates it. */
 function agentData() { const d = need(); return d.agents && d.agents.length ? { agents: d.agents, stations: d.stations || {}, npcCorps: d.npcCorps || {}, factions: d.factions || {}, divisions: d.divisions || {}, agentTypes: d.agentTypes || {} } : null; }
@@ -462,6 +486,6 @@ const hasCerts = () => { try { return !!Object.keys(need().certs || {}).length; 
 module.exports = { masteryFor, certificates, hasCerts, mutasFor, hasMutas, mutaInputs,
   load, update, importZip, info, ready, check, setListener: fn => { onStatus = fn; },
   type, typeIdByName, attrs, fullAttrs, hasFull, usedIn, groupName, planetsIn, hasPlanets, requirements, allRequirements, skillMeta, search, skillsByGroup,
-  blueprintFor, blueprint, inventedFrom, wormholeTypes, reprocess, system, systemIdByName, gates, allSystems, landmarks, hasLandmarks, typesWhere, agentData,
+  blueprintFor, blueprint, inventedFrom, wormholeTypes, reprocess, system, systemIdByName, gates, allSystems, landmarks, hasLandmarks, campaignDefs, charTitle, typesWhere, agentData,
   _buildFromZip: buildFromZip, _install: install
 };

@@ -59,6 +59,21 @@ async function route(fromName, toName, opts = {}) {
   if (!from) throw new Error(`Unknown system "${fromName}".`);
   if (!to) throw new Error(`Unknown system "${toName}".`);
   const avoid = new Set((opts.avoid || []).map(n => typeof n === 'number' ? n : sde.systemIdByName(n)).filter(Boolean));
+  // Avoid whole regions or constellations, a security band, or anywhere with recent ship kills
+  const lc = a => new Set((a || []).map(x => String(x).trim().toLowerCase()).filter(Boolean));
+  const avRegions = lc(opts.avoidRegions), avConsts = lc(opts.avoidConstellations), avSec = new Set((opts.avoidSec || []).map(String));
+  let hot = null;
+  const killMin = Math.max(0, Math.round(Number(opts.avoidKills) || 0));
+  if (killMin) { const k = await safe(() => get('/universe/system_kills/')); hot = new Set(ok(k) ? k.filter(x => x.ship_kills + x.pod_kills >= killMin).map(x => x.system_id) : []); }
+  const banned = new Map();
+  const blocked = id => {
+    if (avoid.has(id)) return true;
+    if (!avRegions.size && !avConsts.size && !avSec.size && !hot) return false;
+    if (banned.has(id)) return banned.get(id);
+    const sy = sde.system(id);
+    const b = !!sy && ((avRegions.size && avRegions.has(sy.region.toLowerCase())) || (avConsts.size && avConsts.has(sy.constellation.toLowerCase())) || (avSec.size && avSec.has(secClass(id))) || (hot && hot.has(id)));
+    banned.set(id, b); return b;
+  };
   const theraList = opts.thera ? await safe(() => theraConnections()) : null;
   const extra = extraEdges({ wormholes: opts.wormholes, thera: opts.thera, theraList: theraList && ok(theraList) ? theraList : null, jumpBridges: opts.bridges });
   const pref = opts.pref || 'shortest';
@@ -81,13 +96,14 @@ async function route(fromName, toName, opts = {}) {
     if (d > (dist.get(u) ?? Infinity)) continue;
     const nexts = [...sde.gates(u).map(v => ({ to: v, kind: 'gate' })), ...(extra.get(u) || [])];
     for (const e of nexts) {
-      if (avoid.has(e.to) && e.to !== to) continue;
+      if (e.to !== to && blocked(e.to)) continue;
       const nd = d + cost(e.to);
       if (nd === Infinity && e.to !== to) continue;
       if (nd < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, nd); prev.set(e.to, { from: u, kind: e.kind, label: e.label }); push([nd, e.to]); }
     }
   }
-  if (!dist.has(to)) throw new Error(pref === 'hsonly' ? 'There\u2019s no high-sec-only route there. Try Safer instead.' : pref === 'nonull' ? 'There\u2019s no route there without null-sec.' : 'No route found with these settings.');
+  const avoiding = avRegions.size || avConsts.size || avSec.size || hot;
+  if (!dist.has(to)) throw new Error(avoiding ? 'No route avoids everything on your avoid list. Take something off it and try again.' : pref === 'hsonly' ? 'There\u2019s no high-sec-only route there. Try Safer instead.' : pref === 'nonull' ? 'There\u2019s no route there without null-sec.' : 'No route found with these settings.');
   const path = [];
   for (let cur = to; cur !== undefined; cur = prev.has(cur) ? prev.get(cur).from : undefined) {
     const s = sde.system(cur);
@@ -101,8 +117,26 @@ async function route(fromName, toName, opts = {}) {
   return {
     from: path[0], to: path[path.length - 1], jumps: path.length - 1, path,
     hs: path.filter(p => p.cls === 'hs').length, ls: path.filter(p => p.cls === 'ls').length, ns: path.filter(p => p.cls === 'ns').length,
-    shortcuts: path.filter(p => p.via === 'wormhole' || p.via === 'thera' || p.via === 'bridge').length, bridgesUsed: path.filter(p => p.via === 'bridge').length
+    shortcuts: path.filter(p => p.via === 'wormhole' || p.via === 'thera' || p.via === 'bridge').length, bridgesUsed: path.filter(p => p.via === 'bridge').length,
+    avoided: { regions: [...avRegions], constellations: [...avConsts], sec: [...avSec], kills: killMin, hot: hot ? hot.size : 0 }
   };
+}
+
+/** Gate jumps from one system to each of a list of systems (null when further than max). */
+function jumpsFrom(fromId, targets, max = 40) {
+  const want = new Set((targets || []).map(Number)); const out = {};
+  for (const t of want) out[t] = null;
+  const seen = new Map([[Number(fromId), 0]]); let frontier = [Number(fromId)]; let left = want.size;
+  if (want.has(Number(fromId))) { out[fromId] = 0; left--; }
+  for (let d = 1; d <= max && frontier.length && left > 0; d++) {
+    const next = [];
+    for (const u of frontier) for (const v of sde.gates(u)) {
+      if (seen.has(v)) continue; seen.set(v, d); next.push(v);
+      if (want.has(v)) { out[v] = d; left--; }
+    }
+    frontier = next;
+  }
+  return out;
 }
 
 // ---------- Jump planner ----------
@@ -205,4 +239,4 @@ async function universe() {
   };
 }
 
-module.exports = { route, jumpPlan, systemsInRange, universe, theraConnections, SHIPS, secClass };
+module.exports = { route, jumpsFrom, jumpPlan, systemsInRange, universe, theraConnections, SHIPS, secClass };

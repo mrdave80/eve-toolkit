@@ -1,7 +1,8 @@
 'use strict';
 /* Navigation tools: route planner, jump planner, universe status. */
 
-const navState = { from: '', to: '', pref: 'shortest', avoid: '', wormholes: true, thera: true, jfrom: '', jto: '', ship: 'Carrier / Dreadnought / FAX', jdc: 5, javoid: '' };
+try { var _rtAv = JSON.parse(localStorage.getItem('routeAvoid') || 'null'); } catch { _rtAv = null; }
+const navState = { from: '', to: '', pref: 'shortest', avoid: (_rtAv && _rtAv.avoid) || '', avoidAreas: (_rtAv && _rtAv.avoidAreas) || '', avoidSec: (_rtAv && _rtAv.avoidSec) || [], avoidKills: (_rtAv && _rtAv.avoidKills) || 0, wormholes: true, thera: true, jfrom: '', jto: '', ship: 'Carrier / Dreadnought / FAX', jdc: 5, javoid: '' };
 const SEC_COLOR = s => { const r = Math.round(s * 10) / 10; return r >= 0.9 ? '#2fefef' : r >= 0.7 ? '#48f048' : r >= 0.5 ? '#c5f05a' : r >= 0.3 ? '#e8b64c' : r > 0 ? '#ed8936' : '#f56565'; };
 const secBadge = s => html`<span class="num" style="color:${SEC_COLOR(s)}">${(Math.round(s * 10) / 10).toFixed(1)}</span>`;
 
@@ -94,6 +95,10 @@ async function tRoute() {
       ${field('To', html`<div style="display:flex;gap:6px"><input type="text" id="rt-to" value="${n.to}" placeholder="System or station, e.g. Amarr" autocomplete="off"><button class="btn btn-ghost" id="rt-st" title="Pick a station in this system">⌂</button><button class="btn btn-ghost" id="rt-fav-to" title="Save as a favourite">☆</button><button class="btn btn-ghost" id="rt-swap" title="Swap start and destination">⇅</button></div><div id="rt-to-hint"></div>`)}
       ${field('Preference', html`<select id="rt-pref">${[['shortest', 'Shortest'], ['safer', 'Safer (prefer high-sec)'], ['hsonly', 'High-sec only'], ['nonull', 'No null-sec'], ['less', 'Less secure (avoid high-sec)']].map(([k, l]) => html`<option value="${k}" ${raw(n.pref === k ? 'selected' : '')}>${l}</option>`)}</select>`)}
       ${field('Avoid systems', html`<textarea id="rt-avoid" rows="3" class="mono-area" style="width:100%" placeholder="One per line, e.g. Uedama, Niarja">${n.avoid}</textarea>`)}
+      ${field('Avoid regions or constellations', html`<input type="text" id="rt-avoid-areas" value="${n.avoidAreas}" placeholder="e.g. Black Rise, Kinakka">`)}
+      <div class="dim" style="font-size:12px;margin:-4px 0 6px">Avoid security</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:6px">${[['ls', 'Low-sec'], ['ns', 'Null-sec'], ['wh', 'Wormhole space']].map(([k, l]) => html`<label class="check" style="margin:0"><input type="checkbox" data-rt-sec="${k}" ${raw(n.avoidSec.includes(k) ? 'checked' : '')}> ${l}</label>`)}</div>
+      ${field('Avoid systems with recent kills', html`<select id="rt-kills" class="crumb-select">${[[0, 'Off'], [3, '3+ ship kills in the last hour'], [5, '5+ ship kills in the last hour'], [10, '10+ ship kills in the last hour'], [20, '20+ ship kills in the last hour']].map(([v, l]) => html`<option value="${v}" ${raw(Number(n.avoidKills) === v ? 'selected' : '')}>${l}</option>`)}</select>`)}
       ${checkbox('rt-wh', 'Use wormholes from my maps (not critical-mass ones)', n.wormholes)}
       ${checkbox('rt-thera', 'Use Thera & Turnur connections (EVE-Scout)', n.thera)}
       <div style="display:flex;align-items:center;gap:8px">${checkbox('rt-jb', `Use our jump bridges (${navState.jbCount ?? 0})`, n.bridges)}<button type="button" class="btn btn-ghost" style="padding:2px 8px;font-size:12px;margin-bottom:8px" id="rt-jbm">Manage</button></div>
@@ -119,14 +124,17 @@ async function tRoute() {
   $('#rt-fav-from').onclick = () => saveFav('from');
   $('#rt-fav-to').onclick = () => saveFav('to');
   $('#rt-go').onclick = async () => {
-    Object.assign(n, { from: $('#rt-from').value.trim(), to: $('#rt-to').value.trim(), pref: $('#rt-pref').value, avoid: $('#rt-avoid').value, wormholes: document.querySelector('[name="rt-wh"]').checked, thera: document.querySelector('[name="rt-thera"]').checked, bridges: document.querySelector('[name="rt-jb"]').checked, safety: document.querySelector('[name="rt-safe"]').checked, hours: Number($('#rt-hours').value) });
+    Object.assign(n, { from: $('#rt-from').value.trim(), to: $('#rt-to').value.trim(), pref: $('#rt-pref').value, avoid: $('#rt-avoid').value, avoidAreas: $('#rt-avoid-areas').value, avoidSec: [...document.querySelectorAll('[data-rt-sec]')].filter(c => c.checked).map(c => c.dataset.rtSec), avoidKills: Number($('#rt-kills').value), wormholes: document.querySelector('[name="rt-wh"]').checked, thera: document.querySelector('[name="rt-thera"]').checked, bridges: document.querySelector('[name="rt-jb"]').checked, safety: document.querySelector('[name="rt-safe"]').checked, hours: Number($('#rt-hours').value) });
     const out = $('#rt-out'); out.innerHTML = String(loadingView('Routing…'));
-    const r = await api.nav.route(routeSystemOf('from', n.from), routeSystemOf('to', n.to), { pref: n.pref, avoid: n.avoid.split(/[\n,]/).map(x => x.trim()).filter(Boolean), wormholes: n.wormholes, thera: n.thera, bridges: n.bridges });
+    try { localStorage.setItem('routeAvoid', JSON.stringify({ avoid: n.avoid, avoidAreas: n.avoidAreas, avoidSec: n.avoidSec, avoidKills: n.avoidKills })); } catch {}
+    const areas = n.avoidAreas.split(/[\n,]/).map(x => x.trim()).filter(Boolean);
+    const r = await api.nav.route(routeSystemOf('from', n.from), routeSystemOf('to', n.to), { pref: n.pref, avoid: n.avoid.split(/[\n,]/).map(x => x.trim()).filter(Boolean), avoidRegions: areas, avoidConstellations: areas, avoidSec: n.avoidSec, avoidKills: n.avoidKills, wormholes: n.wormholes, thera: n.thera, bridges: n.bridges });
     if (!r.ok) { out.innerHTML = String(errorView(r)); return; }
     const d = r.data;
     const danger = d.path.filter(p => p.kills >= 5);
     out.innerHTML = String(html`<div class="grid grid-4" style="margin-bottom:16px">${stat('Jumps', d.jumps, `${d.from.name} → ${d.to.name}`)}${stat('Security', `${d.hs} HS · ${d.ls} LS · ${d.ns} NS`)}
         ${stat('Shortcuts used', d.shortcuts, d.shortcuts ? 'Wormhole / Thera hops' : 'Gates only')}${stat('Hot systems', danger.length, '5+ kills in the last hour', danger.length ? 'neg' : 'pos')}</div>
+      ${d.avoided && (d.avoided.regions.length || d.avoided.sec.length || d.avoided.kills) ? html`<div class="dim" style="font-size:12px;margin:-8px 0 12px">Avoiding ${[d.avoided.regions.length ? d.avoided.regions.join(', ') : '', d.avoided.sec.length ? d.avoided.sec.map(x => ({ ls: 'low-sec', ns: 'null-sec', wh: 'wormhole space' })[x]).join(', ') : '', d.avoided.kills ? `${d.avoided.hot} system${d.avoided.hot === 1 ? '' : 's'} with ${d.avoided.kills}+ kills` : ''].filter(Boolean).join(' · ')}.</div>` : ''}
       <div id="rt-safety"></div>
       <div class="route-strip">${d.path.map(p => html`<span class="rs" style="background:${SEC_COLOR(p.security)}" title="${p.name} ${p.security.toFixed(1)}${p.kills ? ' · ' + p.kills + ' kills' : ''}"></span>`)}</div>
       <div class="panel" style="padding:0"><table><thead><tr><th>#</th><th>System</th><th>Sec</th><th>Region</th><th>Via</th><th class="right">Kills (1h)</th><th class="right">NPC</th></tr></thead><tbody>

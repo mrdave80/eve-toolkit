@@ -150,8 +150,26 @@ function summarise(calc, fitObj) {
     cap: { amount: A(482) || 0, recharge: (A(55) || 0) / 1000, stable: stableAt !== null && stableAt > 0, stableAt: stableAt || 0, lastsSeconds: lasts !== null && lasts >= 0 ? lasts : null, delta: A(-5) },
     speed: A(37) || 0, align: A(-1), sig: A(552) || 0, lockRange: A(76) || 0, scanRes: A(564) || 0, maxTargets: A(-70),
     cpu: { used: A(49) || 0, out: A(48) || 0 }, pg: { used: A(15) || 0, out: A(11) || 0 },
-    violations: (calc.violations || []).map(v => v.rule)
+    violations: (calc.violations || []).map(v => v.rule),
+    sync: synchronizer(calc, fitObj)
   };
+}
+
+/** A faction synchronizer rig: how far matching faction modules have pushed its bonuses (+1 point per module). */
+function synchronizer(calc, fitObj) {
+  for (let i = 0; i < calc.items.length; i++) {
+    const it = fitObj.items[i];
+    if (!it || !it.slot || it.slot.type !== 'rig') continue;
+    const t = sde.type(it.type_id) || {};
+    if (!/synchroni[sz]er/i.test(t.name || '') && t.groupId !== 5140) continue;
+    const base = (sde.fullAttrs && sde.fullAttrs(it.type_id)) || [];
+    const bonus = base.find(a => /^rigSet\w*Bonus$/i.test(a.key));
+    if (!bonus) return { name: t.name, matching: null, bonus: null };
+    const now = calc.items[i].attributes.get(bonus.id);
+    const val = now ? now.value : bonus.value;
+    return { name: t.name, matching: Math.max(0, Math.round(val - bonus.value)), bonus: Math.round(val * 10) / 10, base: bonus.value };
+  }
+  return null;
 }
 
 /** Stats for a parsed fit with a skill map ({skillId: level}); null skills = all V. */

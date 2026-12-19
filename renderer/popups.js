@@ -41,6 +41,7 @@ async function openPilotCard(q, refresh) {
           ${p.security !== null ? html`<span class="badge ${p.security <= -5 ? 'red' : p.security < 0 ? 'gold' : 'green'}">Sec ${p.security.toFixed(2)}</span>` : ''}
           ${ageDays !== null ? html`<span class="badge">${ageDays < 365 ? ageDays + ' days old' : (ageDays / 365).toFixed(1) + ' years old'}</span>` : ''}
           <span class="badge">${p.corpChanges} corp${p.corpChanges === 1 ? '' : 's'}</span>
+          ${p.gameTitle ? html`<span class="badge accent" title="The title this pilot shows in game">“${p.gameTitle}”</span>` : ''}${p.achievementScore !== null && p.achievementScore !== undefined ? html`<span class="badge" title="Achievement score">★ ${fmtNum(p.achievementScore)}</span>` : ''}
           ${p.corporation.npc ? raw('<span class="badge">NPC corp</span>') : ''}${p.corporation.warEligible ? raw('<span class="badge gold">War eligible</span>') : ''}
           ${p.standing !== null ? standingBadge(p.standing) : ''}${p.watch && p.watch.tag ? html`<span class="badge ${p.watch.tag === 'friendly' ? 'accent' : 'red'}">${TAG_LABEL[p.watch.tag]}</span>` : ''}</div>
         <div style="margin-top:8px">${flagChips(p.flags, 8)}</div>

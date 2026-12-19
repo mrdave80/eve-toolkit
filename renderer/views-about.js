@@ -74,7 +74,7 @@ const SCOPE_WHY = {
   'esi-characters.read_blueprints.v1': 'Blueprints', 'esi-industry.read_character_mining.v1': 'Mining ledger', 'esi-industry.read_corporation_jobs.v1': 'Corp jobs you installed',
   'esi-planets.manage_planets.v1': 'Reading PI colonies (the app can’t change them)', 'esi-characters.read_agents_research.v1': 'R&D agents', 'esi-characters.read_loyalty.v1': 'Loyalty points',
   'esi-characters.read_notifications.v1': 'Wars, structure attacks and other notifications', 'esi-characters.read_contacts.v1': 'Contacts and standings, for threat grades', 'esi-calendar.read_calendar_events.v1': 'Calendar',
-  'esi-characters.read_standings.v1': 'NPC standings', 'esi-characters.read_medals.v1': 'Medals', 'esi-characters.read_fatigue.v1': 'Jump fatigue timer', 'esi-characters.read_titles.v1': 'Corp titles',
+  'esi-characters.read_standings.v1': 'NPC standings', 'esi-characters.read_medals.v1': 'Medals', 'esi.activity.char:read': 'Military campaign activity', 'esi-characters.read_fatigue.v1': 'Jump fatigue timer', 'esi-characters.read_titles.v1': 'Corp titles',
   'esi-characters.read_corporation_roles.v1': 'Whether corp tools should show', 'esi-characters.read_fw_stats.v1': 'Faction warfare stats', 'esi-killmails.read_killmails.v1': 'Your kills and losses', 'esi-fittings.read_fittings.v1': 'Your saved fittings',
   'esi-ui.write_waypoint.v1': 'Setting waypoints in game (opt-in)', 'esi-ui.open_window.v1': 'Opening info, contract and mail windows in game (opt-in)',
   'esi-mail.send_mail.v1': 'Sending mail you write (opt-in)', 'esi-mail.organize_mail.v1': 'Marking mail read or unread (opt-in)', 'esi-calendar.respond_calendar_events.v1': 'Answering calendar invites (opt-in)', 'esi-fittings.write_fittings.v1': 'Saving fits to the game (opt-in)'

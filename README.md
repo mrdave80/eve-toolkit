@@ -99,7 +99,7 @@ Several tools need CCP's official static data export: blueprints, skill requirem
 |---|---|
 | Market | Browser (live hub order book, 6-month price chart, all-hub comparison), Appraisal (paste inventory, contract, cargo scan, EFT or "10x Item"; contract-only items such as supercarriers and titans are valued at the higher of CCP's average and their material cost, and you can set your own price for them), My Orders (undercut / outbid check across all pilots), Hub Arbitrage, LP Store (ISK per LP) |
 | Industry | Build Calculator (ME/TE, structure, rigs, security, live system cost index, job cost, build-vs-buy for components, ISK/hour), Invention (chance from skills, decryptor comparison, cost per unit), Reprocessing (yield from skills and facility, reprocess vs sell) |
-| Navigation | Route Planner (shortest, safer or less secure, avoid lists, kills on route, through your wormhole maps and EVE-Scout's Thera/Turnur connections), Jump Planner (fewest jumps for capitals, black ops and jump freighters, fatigue estimate, systems in range), Universe (sov campaigns, incursions, faction warfare, Thera/Turnur) |
+| Navigation | Route Planner (shortest, safer, high-sec only, no null-sec or less secure, avoid systems, regions, constellations, security and recent kills, kills on route, through your wormhole maps and EVE-Scout's Thera/Turnur connections), Jump Planner (fewest jumps for capitals, black ops and jump freighters, fatigue estimate, systems in range), Universe (sov campaigns, incursions, faction warfare, Thera/Turnur) |
 | Intel | Intel Watch (reads your EVE chat logs and alerts with sound and a Windows notification when hostiles are reported within N jumps of your pilots), Local & D-scan analysis (standings, zKill danger, ship counts, on-grid), Combat Log DPS meter |
 | Finance | Net worth history (daily snapshots and chart), Income by source, ratting ticks |
 
@@ -219,6 +219,10 @@ The **Belt Tracker** reads the survey scanner (pasted or copied in game) and tel
 ## Industry: where to build, build or sell
 
 **Where to Build** ranks nearby systems by CCP's cost index with the job fee for an item. The Build Calculator's **Build or sell** compares building with selling the materials, flags components worth more sold than used, and shows how many runs a blueprint takes to pay for itself.
+
+## Campaigns, skyhooks and money tools
+
+**Military Campaigns** (Tools → Pilots) lists the empire campaigns running now: each objective, who issues it, how you add to it, what it pays and how far along it is, with what your own pilots have committed to when they share campaign activity. **Raidable Skyhooks** (Tools → Intel) shows skyhooks open to theft and how far each is from your pilots. **Sell Plan** (Tools → Market) takes a paste of items and finds where each sells best after tax, into a buy order or as a sell order, across the trade hubs. **Loot Split** (Tools → Finance) prices fleet loot and splits it by minutes in fleet or shares after a corp cut. **Live Mining** (Tools → Industry) reads the game logs and shows m³ an hour and ISK an hour per pilot as you mine.
 
 ## Wormholes, wars and hauling
 

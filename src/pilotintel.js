@@ -1,4 +1,6 @@
 'use strict';
+/** The title a pilot shows in game (from achievements), by its id in the game data. */
+const gameTitle = id => { try { return require('./sde').charTitle(id); } catch { return null; } };
 /* Pilot intel: public profile from ESI + zKillboard, a threat grade, and a local watchlist.
  * Everything here uses public data only (no tokens), except standings, which come from your own pilots' contacts. */
 
@@ -245,6 +247,7 @@ async function profile(q, { refresh = false } = {}) {
   const histNames = await resolveNames([...new Set(histList.map(h => h.corporation_id))]).catch(() => ({}));
   const data = {
     id, name: ch.name, birthday: ch.birthday, security: ch.security_status ?? null, title: ch.title || null,
+    achievementScore: typeof ch.achievement_score === 'number' ? ch.achievement_score : null, gameTitle: ch.character_title_id ? gameTitle(ch.character_title_id) : null,
     bio: ch.description ? String(ch.description).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600) : '',
     corporation: ok(corp) ? { id: af.corporation_id, name: corp.name, ticker: corp.ticker, members: corp.member_count, warEligible: corp.war_eligible ?? null, npc: af.corporation_id < 2000000 } : { id: af.corporation_id },
     alliance: af.alliance_id && ok(ally) ? { id: af.alliance_id, name: ally.name, ticker: ally.ticker } : null,
@@ -273,7 +276,7 @@ async function quick(id, name) {
   const standing = st.get(id) ?? st.get(chd.corporation_id) ?? (chd.alliance_id ? st.get(chd.alliance_id) : undefined) ?? null;
   const w = watch()[id] || null;
   const g = grade({ ch: chd, stats, standing, watchTag: w && w.tag, full: false });
-  const data = { id, name: chd.name || name, security: chd.security_status ?? null, birthday: chd.birthday, standing, watch: w,
+  const data = { id, name: chd.name || name, security: chd.security_status ?? null, birthday: chd.birthday, achievementScore: typeof chd.achievement_score === 'number' ? chd.achievement_score : null, gameTitle: chd.character_title_id ? gameTitle(chd.character_title_id) : null, standing, watch: w,
     stats: stats ? { kills: stats.shipsDestroyed || 0, losses: stats.shipsLost || 0, danger: stats.dangerRatio ?? null } : null, ...g, quick: true };
   mem.set(id, { at: Date.now(), full: false, data });
   return brief(data);
