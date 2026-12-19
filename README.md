@@ -35,6 +35,7 @@ A free Windows desktop app for EVE Online pilots, corporations and alliances. Sk
 | ![Achievements](docs/screenshots/achievements.jpg) | ![Military Campaigns](docs/screenshots/military-campaigns.jpg) |
 | ![Sell Plan](docs/screenshots/sell-plan.jpg) | ![Loot Split](docs/screenshots/loot-split.jpg) |
 | ![Live Mining](docs/screenshots/live-mining.jpg) | ![Raidable Skyhooks](docs/screenshots/raidable-skyhooks.jpg) |
+| ![Jump planner for a jump freighter](docs/screenshots/jump-planner.jpg) | |
 
 Screenshots use demo data with made-up pilots.
 

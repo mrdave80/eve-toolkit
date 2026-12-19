@@ -223,7 +223,7 @@ const HELP = [
   { id: 'jump', group: 'Navigation', title: 'Jump planner, bridges and universe', where: 'Tools → Navigation', open: { view: 'tools', toolsTab: 't-jump' }, ctx: ['t-jump', 't-universe'],
     summary: 'Capital and jump freighter routes with fatigue, alliance jump bridges, and what’s happening across New Eden.',
     steps: ['**Jump Planner**: pick ship, Jump Drive Calibration and systems to avoid.', 'Route Planner → **Manage** jump bridges: paste your alliance’s list.', '**Universe**: sov campaigns, incursions, Thera and faction warfare.'],
-    tips: [], shots: [['18-jump', 'Jump planner'], ['50-route-bridges', 'Jump bridges']] },
+    tips: [], shots: [['18-jump', 'Jump planner'], ['18b-jump-jf', 'A jump freighter route'], ['50-route-bridges', 'Jump bridges']] },
   { id: 'livemap', group: 'Navigation', title: 'Live map', where: 'Sidebar → Live map', open: { view: 'liveMap' }, ctx: ['view:liveMap'],
     summary: 'A region map with CCP’s hourly kills, jumps and sov, plus your intel reports as they come in.',
     steps: ['Pick a region, or **New Eden** for every region at once (click a region, then Open, or double-click it).', 'Change the heat layer: ship kills, NPC kills, jumps or sov.', 'Scroll to zoom and drag to pan. Zoomed in, each system also shows security, jumps and NPC kills.', 'Select a system for its numbers, then route, hunt or set destination from there.'],
