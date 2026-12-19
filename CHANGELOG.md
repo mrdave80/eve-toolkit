@@ -1,6 +1,6 @@
 # Changelog
 
-## Next release
+## 1.15.0
 
 - No more registering an app with CCP: **Sign in with EVE** works straight away through EVE Toolkit's own registration. Using your own Client ID is still an option (Settings → EVE login), and pilots you already added keep the one they signed in with.
 - Military Campaigns (Tools → Pilots): the empire campaigns running now, each objective with who issues it, how you add to it (missions, mining, FW complexes, manufacturing…), what it pays in ISK and LP, the per-pilot cap, progress and how many pilots are in. Pilots who share **Military campaign activity** (a new tick box when signing in) show what they've committed to and put in. An alert when a new objective opens. If you use your own Client ID, add esi.activity.char:read to it first.

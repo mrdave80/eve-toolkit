@@ -30,7 +30,11 @@ A free Windows desktop app for EVE Online pilots, corporations and alliances. Sk
 | ![Killmail appraisal](docs/screenshots/kill-appraisal.jpg) | ![Needs attention](docs/screenshots/needs-attention.jpg) |
 | ![Alerts inbox](docs/screenshots/alerts-inbox.jpg) | ![Fit library](docs/screenshots/fit-library.jpg) |
 | ![What to train: ship masteries](docs/screenshots/what-to-train.jpg) | ![Where ice spawns](docs/screenshots/ice-spawn.jpg) |
-| ![Live map: all of New Eden](docs/screenshots/universe-map.jpg) | |
+| ![Live map: all of New Eden](docs/screenshots/universe-map.jpg) | ![PI planner](docs/screenshots/pi-planner.jpg) |
+| ![Nearby planets](docs/screenshots/nearby-planets.jpg) | ![Site Check](docs/screenshots/site-check.jpg) |
+| ![Achievements](docs/screenshots/achievements.jpg) | ![Military Campaigns](docs/screenshots/military-campaigns.jpg) |
+| ![Sell Plan](docs/screenshots/sell-plan.jpg) | ![Loot Split](docs/screenshots/loot-split.jpg) |
+| ![Live Mining](docs/screenshots/live-mining.jpg) | ![Raidable Skyhooks](docs/screenshots/raidable-skyhooks.jpg) |
 
 Screenshots use demo data with made-up pilots.
 
@@ -105,6 +109,8 @@ Several tools need CCP's official static data export: blueprints, skill requirem
 
 ## PI planner
 
+![PI planner](docs/screenshots/pi-planner.jpg)
+
 - Production chain graph from planet types → raw → P1 → P2 → P3 → P4. Hover to trace a chain; click an item to make it a target or buy it instead of producing it.
 - Set targets in units per day. The plan works out the rate for every intermediate, factories per tier, raw extraction, and which planet types to use (only the types you mark as available).
 - Planet totals are compared with your colony slots across all pilots. **Fit to my planets** scales the plan to match.
@@ -112,6 +118,8 @@ Several tools need CCP's official static data export: blueprints, skill requirem
 - **Show my colonies** highlights what your pilots already extract and produce. Plans can be saved.
 
 ## Nearby planets (PI planner → Nearby planets)
+
+![Nearby planets](docs/screenshots/nearby-planets.jpg)
 
 Pick the planet types you need and where you are (type a system or click a pilot), and the closest systems with those planets come first. Choose **Any of these** or **All in one system**, set a jump limit, pick highsec, lowsec, nullsec or Pochven, and optionally use your alliance jump bridges. "Use my plan's types" fills in the planet types your current PI plan needs. Each result shows the jump count, how many of each chosen type it has, its other planets, and links to plan a route or open it on Dotlan.
 
