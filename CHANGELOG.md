@@ -2,12 +2,6 @@
 
 ## 1.16.1
 
-- Smoother: Intel Watch, the combat log, live mining and the achievements scan no longer read every file in EVE's log folders every second or two. They skip old logs by the date in the file name, so the app stays quick with years of logs. The combat log only updates the window when something changes, and big caches (locations, wormhole systems, skill info) are saved in their own files instead of with your settings.
-- Tool tabs: groups with lots of tools show the ones you use most and put the rest under **More**.
-- Tool forms remember what you typed, between pages and after a restart, and Enter in a box runs the form.
-
-## 1.16.0
-
 - JF Courier (Tools → Navigation): what to charge for a jump freighter contract from the fuel there and back, your fee per jump and a share of the collateral, and public courier contracts that start and end near the same systems, compared with your price.
 - Jump Planner → **Who can light the cynos**: for each stop, your pilots with Cynosural Field Theory, whether they're there, and whether they have a generator and Liquid Ozone in that system.
 - Hauling Loop (Tools → Navigation): buy at one hub, sell at the next and round the loop, with the best cargo for each leg within your hold and wallet, profit per loop and per jump.
@@ -23,6 +17,9 @@
   - Gates at either end: start from a better low-sec system, or reach a high-sec destination such as Jita, through high-sec only or high and low-sec. It shows what the gates saved.
   - Avoid systems with recent kills; hot stops are flagged.
   - **Send route to EVE** sets the stops as autopilot waypoints, and **Copy the cyno list** gives your cyno alts their systems.
+- Smoother: Intel Watch, the combat log, live mining and the achievements scan no longer read every file in EVE's log folders every second or two. They skip old logs by the date in the file name, so the app stays quick with years of logs. The combat log only updates the window when something changes, and big caches (locations, wormhole systems, skill info) are saved in their own files instead of with your settings.
+- Tool tabs: groups with lots of tools show the ones you use most and put the rest under **More**.
+- Tool forms remember what you typed, between pages and after a restart, and Enter in a box runs the form.
 
 ## 1.15.0
 
