@@ -97,7 +97,6 @@ async function gettingStartedHtml() {
   if (s.onboardingDone) return '';
   const sde = await api.sde.info();
   const steps = [
-    ['EVE application registered', !!s.clientId, null],
     ['Add your pilots', state.characters.length > 0, 'add'],
     ['Download the game data (planners, routes, item database)', !!(sde.ok && sde.data.ready), 'sde'],
     ['Pick a theme that suits where you fly', !!s.theme, 'theme'],

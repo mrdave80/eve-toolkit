@@ -204,7 +204,7 @@ async function checkQueues(manual = false) {
 }
 async function checkQueuesRun(manual) {
   const data = store.get();
-  if (!data.settings.clientId || !data.characters.length) return;
+  if (!data.characters.length) return;
   const results = [];
   // Four pilots at a time: with 50+ pilots a one-by-one pass would take most of the refresh interval.
   const todo = data.characters.filter(c => !c.needsReauth);
@@ -544,6 +544,8 @@ handle('app:info', () => ({
   writeScopes: auth.WRITE_SCOPES
 }));
 handle('settings:get', () => store.get().settings);
+// Pilots added before the built-in app signed in with the Client ID in Settings: remember it on each pilot.
+app.whenReady().then(() => { try { const d = store.get(); let n = 0; for (const c of d.characters) if (!c.clientId && d.settings.clientId) { c.clientId = d.settings.clientId; n++; } if (n) store.save(); } catch {} });
 handle('app:checkUpdate', () => checkForUpdate());
 handle('app:updateInfo', () => updateInfo);
 handle('update:prepare', async () => { if (!updateRelease) throw new Error('No update to install.'); return updater.prepare(updateRelease); });
@@ -558,7 +560,13 @@ handle('update:justUpdated', () => { const d = store.get(); const v = d.settings
 handle('settings:set', s => {
   const cur = store.get().settings;
   const next = { ...cur };
-  if (typeof s.clientId === 'string') next.clientId = s.clientId.trim();
+  if (typeof s.clientId === 'string') {
+    const id = s.clientId.trim();
+    if (id && !/^[0-9a-f]{32}$/i.test(id)) throw new Error('That does not look like an EVE Client ID (32 letters and numbers).');
+    // Pilots keep refreshing with the app they signed in with, whatever the setting becomes
+    if (id !== (cur.clientId || '')) for (const c of store.get().characters) if (!c.clientId) c.clientId = cur.clientId || auth.BUILTIN_CLIENT_ID;
+    next.clientId = id;
+  }
   if (s.callbackPort !== undefined) {
     const p = Number(s.callbackPort);
     if (!Number.isInteger(p) || p < 1024 || p > 65535) throw new Error('Callback port must be between 1024 and 65535.');
@@ -615,8 +623,10 @@ handle('settings:set', s => {
 handle('characters:list', () => publicCharacters());
 handle('characters:add', async (corp = false, groups) => {
   const s = store.get().settings;
-  const { tokens, info } = await auth.login({ clientId: s.clientId, port: s.callbackPort, corp: !!corp, ui: !!s.uiScopes, write: !!s.writeScopes, groups: Array.isArray(groups) ? groups.map(String).filter(g => auth.SCOPE_GROUPS[g]) : undefined });
-  store.upsertCharacter(info.id, info.name, info.scopes, tokens.refresh_token);
+  const appReg = auth.loginApp(s);
+  const { tokens, info } = await auth.login({ clientId: appReg.clientId, port: appReg.port, corp: !!corp, ui: !!s.uiScopes, write: !!s.writeScopes, groups: Array.isArray(groups) ? groups.map(String).filter(g => auth.SCOPE_GROUPS[g]) : undefined });
+  const ch = store.upsertCharacter(info.id, info.name, info.scopes, tokens.refresh_token);
+  ch.clientId = appReg.clientId; store.save();
   showWindow();
   return publicCharacters();
 });
@@ -1393,7 +1403,7 @@ handle('fit:saveToGame', async (charId, eft, name, description) => {
 handle('fit:check', text => fitcheck.check(String(text || ''), { audits: workspace.get().audits }));
 handle('moon:value', (text, o) => moonscan.value(String(text || ''), o || {}));
 // Keep the trade ledger growing past ESI's 30 days even when the page isn't opened.
-setInterval(() => { const d = store.get(); if (app.isReady() && d.settings.clientId && d.characters.length) trade.sync(d.characters.filter(c => !c.needsReauth).map(c => c.id)).catch(() => {}); }, 6 * 3600000);
+setInterval(() => { const d = store.get(); if (app.isReady() && d.characters.length) trade.sync(d.characters.filter(c => !c.needsReauth).map(c => c.id)).catch(() => {}); }, 6 * 3600000);
 handle('farm:calc', () => farm.farm());
 handle('farm:save', c => farm.saveFarm(c || {}));
 handle('farm:insurance', names => farm.insurance(Array.isArray(names) ? names : []));

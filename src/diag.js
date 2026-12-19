@@ -58,7 +58,7 @@ function report({ store, sde }) {
     `EVE Toolkit ${app.getVersion()}`,
     `System: ${os.version ? os.version() : os.type()} (${os.release()}), ${os.arch()}, ${Math.round(os.totalmem() / 1073741824)} GB RAM`,
     `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
-    `Client ID set: ${s.clientId ? 'yes' : 'no'} · Callback port ${s.callbackPort}`,
+    `Login app: ${s.clientId ? 'own Client ID, callback port ' + s.callbackPort : 'built-in (port 51515)'}`,
     `Game data: ${sdeInfo}`,
     `Pilots: ${chars.length} (${chars.filter(c => c.needsReauth).length} need re-auth) · scopes per pilot: ${chars.map(c => (c.scopes || []).length).join(', ') || 'none'}`,
     `Settings: ${Object.entries(flags).map(([k, v]) => `${k}=${v}`).join(' ')}`,

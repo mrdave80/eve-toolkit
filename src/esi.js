@@ -34,7 +34,7 @@ async function getAccessToken(charId) {
     const refreshToken = store.decryptToken(ch);
     if (!refreshToken) throw new EsiError('No refresh token stored', 401);
     try {
-      const t = await auth.refresh({ clientId: data.settings.clientId, refreshToken });
+      const t = await auth.refresh({ clientId: ch.clientId || data.settings.clientId || auth.BUILTIN_CLIENT_ID, refreshToken });
       const info = auth.parseAccessToken(t.access_token);
       accessTokens.set(charId, { token: t.access_token, exp: info.exp });
       if (t.refresh_token && t.refresh_token !== refreshToken) store.setRefreshToken(charId, t.refresh_token);

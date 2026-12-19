@@ -58,7 +58,7 @@ function openPlaystyle(first = false) {
 function maybeAskPlaystyle() {
   const p = playstyle();
   if (p && p.done) return;
-  if (typeof state === 'undefined' || !state.settings || !state.settings.clientId) return;   // still setting the app up
+  if (typeof state === 'undefined' || !state.settings || !state.characters || !state.characters.length) return;   // still setting the app up
   // Ask once: closing it without choosing shows every tool, and it doesn't come back (Settings has it).
   setTimeout(() => { if (document.getElementById('modal')) return; try { localStorage.setItem('playstyle', JSON.stringify({ styles: [], done: true })); } catch {} openPlaystyle(true); }, 1200);
 }

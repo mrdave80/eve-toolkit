@@ -54,6 +54,12 @@ const SCOPE_GROUPS = {
   corpjobs: ['esi-industry.read_corporation_jobs.v1'],
   campaigns: ['esi.activity.char:read']
 };
+// EVE Toolkit's own registration with CCP (public: PKCE logins need no secret). Its callback is on port 51515.
+// People can still use their own registration in Settings.
+const BUILTIN_CLIENT_ID = '942396f16de04646a25667a6de804db2';
+const BUILTIN_PORT = 51515;
+/** The Client ID and callback port a new login uses: your own if you set one, else the built-in app. */
+const loginApp = settings => (settings && settings.clientId ? { clientId: settings.clientId, port: settings.callbackPort, own: true } : { clientId: BUILTIN_CLIENT_ID, port: BUILTIN_PORT, own: false });
 const OPTIONAL = new Set(Object.values(SCOPE_GROUPS).flat());
 /** Scopes for a login: core plus the chosen groups (all groups when none are given, as before). */
 function scopesFor(groups) {
@@ -188,7 +194,7 @@ function login({ clientId, port, corp = false, ui = false, write = false, groups
     pending = { cancel: reason => cleanup(new Error(reason)) };
 
     server.on('error', e => cleanup(new Error(
-      e.code === 'EADDRINUSE' ? `Port ${port} is in use. Change the callback port in Settings (and in your EVE app registration).` : e.message)));
+      e.code === 'EADDRINUSE' ? (clientId === BUILTIN_CLIENT_ID ? `Port ${port} is in use by another program. Close it and try again, or use your own Client ID with another port (Settings → EVE login).` : `Port ${port} is in use. Change the callback port in Settings (and in your EVE app registration).`) : e.message)));
 
     server.listen(port, '127.0.0.1', () => {
       try { server6.listen(port, '::1'); } catch {}
@@ -210,4 +216,4 @@ function refresh({ clientId, refreshToken }) {
   return tokenRequest({ grant_type: 'refresh_token', refresh_token: refreshToken, client_id: clientId });
 }
 
-module.exports = { login, refresh, parseAccessToken, SCOPES, SCOPE_GROUPS, scopesFor, CORP_SCOPES, UI_SCOPES, WRITE_SCOPES, USER_AGENT };
+module.exports = { BUILTIN_CLIENT_ID, BUILTIN_PORT, loginApp, login, refresh, parseAccessToken, SCOPES, SCOPE_GROUPS, scopesFor, CORP_SCOPES, UI_SCOPES, WRITE_SCOPES, USER_AGENT };

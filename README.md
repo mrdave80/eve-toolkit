@@ -47,19 +47,11 @@ The app checks this page twice a day and shows a banner in the app when there's 
 
 The app isn't code-signed, so Windows SmartScreen may warn the first time. Click **More info → Run anyway**.
 
-## One-time setup (about 3 minutes)
+## Setup
 
-CCP requires every third-party app to have its own registration:
+Press **Sign in with EVE**, tick what EVE Toolkit may see, and log in on EVE's own page in your browser. Repeat for each character. Nothing to register: the app signs in through its own registration with CCP, using PKCE, so there is no secret key in it.
 
-1. Go to https://developers.eveonline.com/applications and sign in.
-2. **Create new application**. Give it any name.
-3. Connection type: **Authentication & API Access**.
-4. Tick every scope shown on the app's welcome screen. The easiest way is to select all the `esi-` character scopes.
-5. Callback URL: `http://localhost:51515/callback`
-6. Save, copy the **Client ID**, and paste it into the app. No secret key is needed (the app uses PKCE).
-7. Click **Add pilot**, log in through your browser, and repeat for each character.
-
-If port 51515 is already in use on your PC, change it in Settings and on the CCP app registration to match.
+Prefer your own registration? Create an application at https://developers.eveonline.com/applications (Authentication & API Access, callback `http://localhost:51515/callback`, the scopes listed under About & support → Privacy and permissions) and paste its Client ID into Settings → EVE login. You can change the callback port there too. Pilots you already added keep the application they signed in with.
 
 ## What's tracked
 

@@ -2,6 +2,7 @@
 
 ## Next release
 
+- No more registering an app with CCP: **Sign in with EVE** works straight away through EVE Toolkit's own registration. Using your own Client ID is still an option (Settings → EVE login), and pilots you already added keep the one they signed in with.
 - Military Campaigns (Tools → Pilots): the empire campaigns running now, each objective with who issues it, how you add to it (missions, mining, FW complexes, manufacturing…), what it pays in ISK and LP, the per-pilot cap, progress and how many pilots are in. Pilots who share **Military campaign activity** (a new tick box when signing in) show what they've committed to and put in. An alert when a new objective opens. If you use your own Client ID, add esi.activity.char:read to it first.
 - Raidable Skyhooks (Tools → Intel): skyhooks open to theft now or soon, with the window, security, and jumps from your nearest pilot, and an optional alert when one opens within a few jumps.
 - Achievement score and in-game title on the pilot page, the pilot card and the Achievements page.

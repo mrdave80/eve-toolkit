@@ -259,7 +259,7 @@ async function render(force = false) {
 // ================= Dashboard =================
 
 async function renderDashboard(stillCurrent) {
-  if (!state.settings.clientId) return renderWelcome();
+  if (!state.characters.length && !localStorage.getItem('welcomed')) return renderWelcome();
   if (!state.characters.length) {
     setContent(html`<div class="empty"><h2>No pilots yet</h2>
       <p>Add an EVE character to see skill queues, wallets, mail and more.</p>
@@ -374,26 +374,25 @@ function setupSteps(port) {
     <li>Go to <a href="#" data-link="https://developers.eveonline.com/applications">developers.eveonline.com/applications</a> and sign in with your EVE account.</li>
     <li>Create a new application. Give it any name (for example <i>My EVE Toolkit</i>).</li>
     <li>Set the <b>Callback URL</b> to <code>http://localhost:${port}/callback</code></li>
-    <li>Tick the scopes listed below (or all scopes for character data).</li>
-    <li>Save, then copy the application's <b>Client ID</b> and paste it below. No secret key is needed.</li>
+    <li>Tick the scopes listed under About &amp; support → Privacy and permissions (or all scopes for character data).</li>
+    <li>Save, then copy the application's <b>Client ID</b> and paste it here. No secret key is needed.</li>
   </ol>`;
 }
 
 async function renderWelcome() {
-  const info = await api.info();
-  const scopes = info.ok ? info.data.scopes : [];
   setContent(html`
     <div style="max-width:760px">
       <div class="profile"><svg viewBox="0 0 32 32" style="width:64px;height:64px;color:var(--accent)"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".35"/><path d="M16 3a13 13 0 0 1 12.6 9.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="16" r="4.2" fill="currentColor"/></svg>
-      <div><h1>Welcome, capsuleer</h1><div class="corp">One-time setup: connect EVE Toolkit to the EVE SSO.</div></div></div>
-      <div class="panel"><h3>1 · Register your app with CCP</h3>${setupSteps(state.settings.callbackPort)}
-        <div class="scopes">${scopes.filter(s => s !== 'publicData').map(s => html`<span class="badge">${s}</span>`)}</div>
-      </div>
-      <div class="panel"><h3>2 · Paste your Client ID</h3>
-        <div class="field"><label for="w-client">Client ID</label><input id="w-client" type="text" placeholder="e.g. 3f1c0a9e2b7d4c51a8e6f0b2d9c4e7a1" spellcheck="false"></div>
-        <button class="btn btn-primary" id="w-save">Save and add first pilot</button>
+      <div><h1>Welcome, capsuleer</h1><div class="corp">Sign in with EVE to add your first pilot.</div></div></div>
+      <div class="panel"><h3>Add your first pilot</h3>
+        <div class="muted" style="margin-bottom:12px">Your browser opens EVE's own login page. EVE Toolkit never sees your password, and everything it reads stays on this PC. You choose what it may see on the next screen.</div>
+        <button class="btn btn-primary" id="w-add">Sign in with EVE</button>
+        <details style="margin-top:14px"><summary class="muted" style="cursor:pointer">Advanced: use your own EVE application</summary><div style="margin-top:10px">${setupSteps(state.settings.callbackPort)}
+          <div class="field"><label for="w-client">Your Client ID</label><input id="w-client" type="text" placeholder="e.g. 3f1c0a9e2b7d4c51a8e6f0b2d9c4e7a1" spellcheck="false"></div>
+          <button class="btn btn-ghost" id="w-save">Save and sign in</button></div></details>
       </div>
     </div>`);
+  $('#w-add').onclick = () => addCharacter();
   $('#w-save').onclick = async () => {
     const id = $('#w-client').value.trim();
     if (!/^[0-9a-f]{32}$/i.test(id)) return toast('That does not look like an EVE Client ID (32 hex characters).', true);
@@ -427,12 +426,13 @@ async function renderSettings() {
     <div style="max-width:980px">
       <div class="dim" style="font-size:12px;margin:-4px 0 10px;display:flex;gap:10px"><span>Click a section to open it.</span><a href="#" id="s-openall">Open all</a><a href="#" id="s-closeall">Close all</a></div>
       ${settingsFold('appearance', 'Appearance', 'Theme, glass effects and theme schedule', raw(`<div class="panel" id="appearance-panel"></div>`))}
-      ${settingsFold('sso', 'EVE SSO application', st.clientId ? 'Client ID set' : 'Not set up yet: needed before adding pilots', html`<div class="panel"><h3>EVE SSO application</h3>
-        <div class="field"><label for="s-client">Client ID</label><input id="s-client" type="text" value="${st.clientId}" spellcheck="false"></div>
-        <div class="field"><label for="s-port">Callback port</label><input id="s-port" type="number" min="1024" max="65535" value="${st.callbackPort}" style="max-width:140px">
-          <div class="dim" style="margin-top:5px;font-size:12px">Callback URL registered with CCP must be exactly <code>http://localhost:${st.callbackPort}/callback</code></div></div>
-        <details><summary class="muted" style="cursor:pointer">How to register an application</summary><div style="margin-top:10px">${setupSteps(st.callbackPort)}</div></details>
-      </div>`, !st.clientId)}
+      ${settingsFold('sso', 'EVE login', st.clientId ? 'Using your own Client ID' : 'Using EVE Toolkit’s own EVE application', html`<div class="panel"><h3>EVE login</h3>
+        <div class="muted" style="font-size:12.5px;margin-bottom:10px">New pilots sign in through EVE Toolkit’s own registration with CCP. If you’d rather use your own application, paste its Client ID here. Pilots already added keep the application they signed in with.</div>
+        <div class="field"><label for="s-client">Your own Client ID (optional)</label><input id="s-client" type="text" value="${st.clientId}" placeholder="Empty: use EVE Toolkit’s" spellcheck="false"></div>
+        <div class="field"><label for="s-port">Callback port (your own application only)</label><input id="s-port" type="number" min="1024" max="65535" value="${st.callbackPort}" style="max-width:140px">
+          <div class="dim" style="margin-top:5px;font-size:12px">Your application’s callback URL must be exactly <code>http://localhost:${st.callbackPort}/callback</code>. EVE Toolkit’s own uses port 51515.</div></div>
+        <details><summary class="muted" style="cursor:pointer">How to register your own application</summary><div style="margin-top:10px">${setupSteps(st.callbackPort)}</div></details>
+      </div>`)}
       ${settingsFold('behaviour', 'Notifications and behaviour', 'Windows notifications, alerts, tray and check interval', html`<div class="panel"><h3>Behaviour</h3>
         <label class="check"><input type="checkbox" id="s-notif" ${raw(st.notifications ? 'checked' : '')}> Windows notifications when a skill queue is empty, paused or has under 24 hours left</label>
  <label class="check"><input type="checkbox" id="s-ind" ${raw(st.notifyIndustry !== false ? 'checked' : '')}> Notify when industry jobs finish or all manufacturing slots are idle</label>
@@ -615,7 +615,7 @@ function pickScopes(corp, pilot) {
 }
 
 async function addCharacter(corp = false, pilot = null) {
-  if (!state.settings.clientId) { go('settings'); return toast('Set your Client ID first.', true); }
+  try { localStorage.setItem('welcomed', '1'); } catch {}
   const pick = await pickScopes(corp, pilot);
   if (!pick) return;
   corp = pick.corp;
@@ -1273,7 +1273,7 @@ api.onUpdate(showUpdateBanner);
 
 const sdePromptState = { asked: false };
 async function checkGameDataOnStart() {
-  if (sdePromptState.asked || !state.settings.clientId) return;   // the welcome screen covers first-time setup
+  if (sdePromptState.asked || !state.characters.length) return;   // the welcome screen covers first-time setup
   const r = await api.sde.check();
   if (!r.ok || !r.data || ['ok', 'busy'].includes(r.data.state)) return;
   const c = r.data;

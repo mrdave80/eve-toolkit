@@ -4,13 +4,12 @@
    when you press ? (tool tabs like 't-route', 'view:daily', 'char:plan', corp tabs like 'c-srp'). */
 const HELP = [
   // ---------------- Getting started ----------------
-  { id: 'start', walk: [null, null, null, null, '#s-client', '.side-link[data-view="dashboard"]', '[data-sfold="sde"]'], group: 'Getting started', title: 'First-time setup', where: 'Settings → EVE SSO application', open: { view: 'settings', fold: 'sso' }, ctx: ['view:settings'],
-    summary: 'EVE Toolkit reads your pilots through CCP’s ESI. CCP asks every app to have its own registration, which takes about three minutes and is free.',
-    steps: ['Go to developers.eveonline.com/applications and sign in with your EVE account.', 'Click **Create new application**. Any name works, for example “My EVE Toolkit”.',
-      'Connection type: **Authentication & API Access**. Tick all the `esi-` character scopes shown on the app’s welcome screen.', 'Callback URL: `http://localhost:51515/callback`. Save.',
-      'Copy the **Client ID**, paste it into Settings → EVE SSO application, and press Save. No secret key is needed.', 'Click **+ Add pilot** in the sidebar and log in. Repeat for every pilot.',
+  { id: 'start', walk: [null, null, null, '#s-client', '[data-sfold="sde"]'], group: 'Getting started', title: 'First-time setup', where: 'The welcome screen, or + Add pilot in the sidebar', open: { view: 'settings', fold: 'sso' }, ctx: ['view:settings'],
+    summary: 'EVE Toolkit reads your pilots through CCP’s ESI. Press Sign in with EVE, log in on EVE’s own page in your browser, and pick what EVE Toolkit may see. Nothing to register.',
+    steps: ['Press **Sign in with EVE** on the welcome screen, or **+ Add pilot** in the sidebar.', 'Tick what EVE Toolkit may see, then log in on EVE’s page in your browser and press Authorize.', 'Repeat for every pilot.',
+      'Optional: to use your own registration with CCP instead, create an application at developers.eveonline.com/applications with the callback `http://localhost:51515/callback` and paste its Client ID into Settings → EVE login. Pilots already added keep the application they signed in with.',
       'Open Settings → Game data and click **Download** once. Most tools need it.'],
-    tips: ['Use a tool often? ★ in its tab row pins it to the ★ tab in Tools, next to the ones you used last.', 'If logins fail with “invalid scope”, a scope is missing from your registration on the developers site.', 'Opt-in extras (waypoints, sending mail, saving fits) need a few more scopes. Each one says which.'],
+    tips: ['Use a tool often? ★ in its tab row pins it to the ★ tab in Tools, next to the ones you used last.', 'If you use your own Client ID and logins fail with “invalid scope”, a scope is missing from your registration on the developers site.', 'Opt-in extras (waypoints, sending mail, saving fits) need a few more scopes. Each one says which.'],
     shots: [['61-start', 'The getting-started checklist on All pilots'], ['37-settings', 'Settings, folded into sections']] },
   { id: 'tabs', group: 'Getting started', title: 'Tabs', where: 'The tab strip above every page', open: { view: 'dashboard' }, ctx: [],
     summary: 'Keep several pages open like a browser, and pin the ones you always use.',
