@@ -14,6 +14,15 @@ function quietNow(kind) {
 const speechCfg = () => ({ ...SPEECH_DEFAULTS, ...((state.settings || {}).speech || {}) });
 let lastSaid = { text: '', at: 0 };
 
+/** A pilot (name or id) set to "No alerts" in the Alert types list. */
+function pilotMuted(who) {
+  if (!who) return false;
+  const c = state.characters.find(x => x.id === Number(who) || x.name === who || String(who).startsWith(x.name + ' '));
+  if (!c) return false;
+  const st = state.settings || {};
+  const m = (st.pilotAlerts || {})[c.id];
+  return m === 'off' || (!m && (st.mutedPilots || []).map(Number).includes(c.id));
+}
 function say(text, kind, force) {
   const c = speechCfg();
   if (!force && (!c.enabled || (kind && c[kind] === false) || quietNow(kind))) return;
@@ -37,9 +46,9 @@ api.intel.onReport(r => {
   const t = r.top && ['High', 'Extreme'].includes(r.top.level) ? `. ${r.top.level} threat ${r.top.name}` : '';
   say(`Hostile, ${j === 0 ? 'in system' : j + (j === 1 ? ' jump' : ' jumps')}, ${sayable(r.closest.name)}${t}`, 'intel');
 });
-api.intel.onLocal(ev => { if (ev.alert) say(`${ev.level} threat in local. ${ev.pilot.name}${ev.pilot.flags && ev.pilot.flags[0] ? ', ' + ev.pilot.flags[0].label : ''}`, 'local'); });
-api.intel.onSpike(s => say(`${s.zone === 'hs' ? 'Possible gank fleet' : 'Kill spike'} in ${sayable(s.system)}, ${s.near.jumps} ${s.near.jumps === 1 ? 'jump' : 'jumps'} from ${s.near.pilot}`, 'spike'));
-api.pve.onAbyss((kind, run) => { if (kind === 'end') say(run.died ? `${run.charName} lost the ship in the abyss` : `Abyss run finished in ${run.minutes} minutes`, 'abyss'); });
+api.intel.onLocal(ev => { if (ev.alert && !pilotMuted(ev.listener)) say(`${ev.level} threat in local. ${ev.pilot.name}${ev.pilot.flags && ev.pilot.flags[0] ? ', ' + ev.pilot.flags[0].label : ''}`, 'local'); });
+api.intel.onSpike(s => !pilotMuted(s.near && s.near.pilot) && say(`${s.zone === 'hs' ? 'Possible gank fleet' : 'Kill spike'} in ${sayable(s.system)}, ${s.near.jumps} ${s.near.jumps === 1 ? 'jump' : 'jumps'} from ${s.near.pilot}`, 'spike'));
+api.pve.onAbyss((kind, run) => { if (kind === 'end' && !pilotMuted(run.charName)) say(run.died ? `${run.charName} lost the ship in the abyss` : `Abyss run finished in ${run.minutes} minutes`, 'abyss'); });
 
 function drawSpeechPanel() {
   const box = $('#speech-panel'); if (!box) return;

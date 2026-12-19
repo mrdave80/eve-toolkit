@@ -2,6 +2,10 @@
 
 ## Next release
 
+- Achievements (Tools → Navigation): progress on Blessed Pilgrim, State Surveyor, Federal Cartographer and Tribal Trailblazer (every system in each empire's regions), all four together, Historic Wanderer, Stellar Explorations and Home of High-Sec, per pilot. Visited systems come from EVE's Local chat logs (the whole history the first time, then new lines every minute) and where your pilots are. Each empire shows the regions and what's left by security, the systems left can be ticked by hand, and **Plan a tour** routes from where your pilot is to the nearest systems still needed, keeping to high-sec only, no null-sec or anywhere, and avoiding ganking spots. **Send the next stops to EVE** puts every jump in the autopilot.
+- Route Planner: High-sec only and No null-sec settings.
+- Landmarks are read from the game data (refresh it in Settings → Game data when asked).
+- Fixed: pilots set to No alerts still raised some alerts: kill spikes, abyss runs, Local threats and attacks (sound and voice), ore sites and intel near them, the "orders undercut" summary, and moon chunks and structure alerts for corps where every pilot has alerts off. Intel, kill spikes and ore sites now only count pilots with alerts on when working out who is near.
 - Site Check (Tools → Fitting, or **Check for a site** in the Fit Checker): type a combat site such as Blood Den, Guristas Forsaken Hub, Drone Horde or a 4/10 DED, pick a fit (pasted, from your Fit Library, or your fits for the hull a pilot is flying) and whose skills to use. It checks the tank against the damage that faction deals, your guns, ammo and drones against what they're weak to, capacitor against neuts, resist modules aimed at the wrong damage, their EWAR and any gate size limit, and gives a verdict.
 
 ## 1.14.0

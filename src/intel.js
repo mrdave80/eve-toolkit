@@ -85,9 +85,15 @@ function jumpsBetween(from, to, max) {
   return null;
 }
 
+/** Pilots set to "No alerts" don't count as "near" for intel, kill spikes or ore sites. */
+function alertable(name) {
+  const c = (store.get().characters || []).find(x => x.name === name);
+  return !c || !require('./pilotalerts').quiet(c.id);
+}
 function nearest(systemId, max) {
   let best = null;
   for (const [pilot, sys] of pilotSystems) {
+    if (!alertable(pilot)) continue;
     const j = jumpsBetween(sys, systemId, max);
     if (j !== null && (!best || j < best.jumps)) best = { pilot, jumps: j, from: sde.system(sys).name };
   }
@@ -227,6 +233,7 @@ async function checkSpikes() {
     if (!zone || (s.ship_kills || 0) < min) continue;
     let best = null;
     for (const p of pos) {
+      if (!alertable(p.pilot)) continue;
       const j = jumpsBetween(p.systemId, s.system_id, c.spikeJumps);
       if (j !== null && j <= c.spikeJumps && (!best || j < best.jumps)) best = { pilot: p.pilot, jumps: j, from: p.system };
     }
@@ -252,7 +259,7 @@ async function esiPositions() {
   for (const ch of store.get().characters.filter(x => !x.needsReauth)) {
     if (pilotSystems.has(ch.name)) continue;
     const r = await safe(() => get(`/characters/${ch.id}/location/`, ch.id));
-    if (ok(r)) pilotSystems.set(ch.name, r.solar_system_id);
+    if (ok(r)) { pilotSystems.set(ch.name, r.solar_system_id); try { require('./visits').record(ch.name, r.solar_system_id); } catch {} }
   }
   listener('intel:pilots', positions());
 }
@@ -493,7 +500,7 @@ function analyseDscan(text) {
     structures: rows.filter(r => [65, 23, 40].includes(r.categoryId)).map(r => ({ name: r.name, type: r.type, km: r.km })) };
 }
 
-module.exports = {
+module.exports = { alertable,
   setListener: fn => { listener = fn; }, start, stop, restartIfEnabled, cfg, reports: () => reports, positions, channelsSeen, logsRoot,
   analyseLocal, analyseDscan, zkillStats, resetCombat, checkSpikes, spikes: () => spikes, localEvents: () => localEvents,
   setGameLogWanted: fn => { gameLogWanted = fn; }, running: () => !!timer, tickGameLogs: () => { try { tickCombat(); } catch {} }, _parseChatLine: parseChatLine, _findSystems: findSystems, _parseCombatLine: parseCombatLine, _isClear: isClear, _shipRole: shipRole, _jumpsBetween: jumpsBetween, _decode: decode

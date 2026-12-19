@@ -66,6 +66,8 @@ async function route(fromName, toName, opts = {}) {
     if (pref === 'shortest') return 1;
     const c = secClass(id);
     if (pref === 'safer') return c === 'hs' ? 1 : 50000;
+    if (pref === 'hsonly') return c === 'hs' ? 1 : Infinity;   // never leaves high-sec
+    if (pref === 'nonull') return c === 'ns' || c === 'wh' ? Infinity : c === 'hs' ? 1 : 3;
     return c === 'hs' ? 50000 : 1; // less secure
   };
   // Dijkstra with a simple binary heap
@@ -81,10 +83,11 @@ async function route(fromName, toName, opts = {}) {
     for (const e of nexts) {
       if (avoid.has(e.to) && e.to !== to) continue;
       const nd = d + cost(e.to);
+      if (nd === Infinity && e.to !== to) continue;
       if (nd < (dist.get(e.to) ?? Infinity)) { dist.set(e.to, nd); prev.set(e.to, { from: u, kind: e.kind, label: e.label }); push([nd, e.to]); }
     }
   }
-  if (!dist.has(to)) throw new Error('No route found with these settings.');
+  if (!dist.has(to)) throw new Error(pref === 'hsonly' ? 'There\u2019s no high-sec-only route there. Try Safer instead.' : pref === 'nonull' ? 'There\u2019s no route there without null-sec.' : 'No route found with these settings.');
   const path = [];
   for (let cur = to; cur !== undefined; cur = prev.has(cur) ? prev.get(cur).from : undefined) {
     const s = sde.system(cur);

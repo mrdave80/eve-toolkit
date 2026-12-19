@@ -69,7 +69,7 @@ async function buildFromZip(file, build) {
     build, builtAt: new Date().toISOString(),
     types: {}, groups: {}, categories: {}, dogma: {}, blueprints: {}, products: {}, materials: {},
     systems: {}, regions: {}, constellations: {}, gates: {}, suns: {}, planets: {}, marketGroups: {},
-    agents: [], stations: {}, npcCorps: {}, factions: {}, divisions: {}, agentTypes: {}, certs: {}, masteries: {}, mutas: {}
+    agents: [], stations: {}, npcCorps: {}, factions: {}, divisions: {}, agentTypes: {}, certs: {}, masteries: {}, mutas: {}, landmarks: []
   };
   let step = 0;
   const tick = name => setStatus({ state: 'building', progress: Math.round((++step / FILES.length) * 100), message: `Reading ${name}…` });
@@ -185,6 +185,11 @@ async function buildFromZip(file, build) {
     out.mutas[m._key] = [attrs.map(x => [Number(x._key ?? x.attributeID), Number(x.min), Number(x.max)]).filter(x => x[0] && isFinite(x[1]) && isFinite(x[2])), io];
   });
   out.mutasRead = !!entries.dynamicItemAttributes;
+  // Landmarks: historic sites shown in space (Katia Sae's monument, battle memorials…), with the system they're in.
+  if (entries.landmarks) await eachLine(zip, entries.landmarks, l => {
+    out.landmarks.push([Number(l._key), en(l.name), en(l.description).slice(0, 600), Number(l.locationID) || 0]);
+  });
+  out.landmarksRead = !!entries.landmarks;
   zip.close();
   return out;
 }
@@ -206,7 +211,7 @@ async function check() {
   if (status.state === 'downloading' || status.state === 'building') return { state: 'busy' };
   if (!db) return { state: 'missing' };
   const have = db.build;
-  if (!hasFull() || !hasPlanets() || db.certsRead === undefined) return { state: 'incomplete', build: have };
+  if (!hasFull() || !hasPlanets() || db.certsRead === undefined || db.landmarksRead === undefined) return { state: 'incomplete', build: have };
   try {
     const { build, released } = await latestBuild();
     if (build && Number(build) > Number(have)) return { state: 'outdated', build: have, latest: build, released };
@@ -240,7 +245,7 @@ async function update({ force = false } = {}) {
   try {
     setStatus({ state: 'checking', progress: 0, message: 'Checking for the latest game data…' });
     const { build } = await latestBuild();
-    if (!force && db && db.build === build && hasFull() && db.planets && Object.keys(db.planets).length && db.certsRead !== undefined) { setStatus({ state: 'ready', message: 'Game data is up to date.' }); return info(); }
+    if (!force && db && db.build === build && hasFull() && db.planets && Object.keys(db.planets).length && db.certsRead !== undefined && db.landmarksRead !== undefined) { setStatus({ state: 'ready', message: 'Game data is up to date.' }); return info(); }
     const file = await download(build);
     setStatus({ state: 'building', progress: 0, message: 'Building local database…' });
     const out = await buildFromZip(file, build);
@@ -409,6 +414,9 @@ function system(id) {
 const systemIdByName = name => need().nameToSystem.get(String(name).trim().toLowerCase()) || null;
 const gates = id => need().gates[id] || [];
 const allSystems = () => need().systems;
+/** Historic landmarks from the game data: { id, name, description, systemId, system, region }. */
+const landmarks = () => { const d = need(); return (d.landmarks || []).map(([id, name, description, systemId]) => { const sy = systemId ? system(systemId) : null; return { id, name, description, systemId: systemId || null, system: sy ? sy.name : null, region: sy ? sy.region : null, security: sy ? sy.security : null }; }); };
+const hasLandmarks = () => { try { return need().landmarksRead !== undefined; } catch { return false; } };
 /** Agent finder data, or null when the game data predates it. */
 function agentData() { const d = need(); return d.agents && d.agents.length ? { agents: d.agents, stations: d.stations || {}, npcCorps: d.npcCorps || {}, factions: d.factions || {}, divisions: d.divisions || {}, agentTypes: d.agentTypes || {} } : null; }
 /** Every type id whose summary passes fn(type). */
@@ -454,6 +462,6 @@ const hasCerts = () => { try { return !!Object.keys(need().certs || {}).length; 
 module.exports = { masteryFor, certificates, hasCerts, mutasFor, hasMutas, mutaInputs,
   load, update, importZip, info, ready, check, setListener: fn => { onStatus = fn; },
   type, typeIdByName, attrs, fullAttrs, hasFull, usedIn, groupName, planetsIn, hasPlanets, requirements, allRequirements, skillMeta, search, skillsByGroup,
-  blueprintFor, blueprint, inventedFrom, wormholeTypes, reprocess, system, systemIdByName, gates, allSystems, typesWhere, agentData,
+  blueprintFor, blueprint, inventedFrom, wormholeTypes, reprocess, system, systemIdByName, gates, allSystems, landmarks, hasLandmarks, typesWhere, agentData,
   _buildFromZip: buildFromZip, _install: install
 };

@@ -23,7 +23,7 @@ api.intel.onPilots(p => { intelState.pilots = p; if (state.view === 'tools' && s
 api.intel.onStatus(s => { intelState.status = s; });
 api.intel.onLocal(ev => {
   intelState.localEvents.unshift(ev); intelState.localEvents.length = Math.min(intelState.localEvents.length, 100);
-  if (ev.alert && intelState.cfg && intelState.cfg.sound) beep();
+  if (ev.alert && intelState.cfg && intelState.cfg.sound && !pilotMuted(ev.listener)) beep();
   if (state.view === 'tools' && state.toolsTab === 't-intel') drawIntelFeed();
 });
 api.intel.onSpikes(s => { intelState.spikes = s; if (state.view === 'tools' && state.toolsTab === 't-intel') drawIntelFeed(); });
@@ -46,7 +46,7 @@ api.clip.onDscan(m => {
   if (onLocalTab()) { const t = $('#ds-text'); if (t) t.value = m.text; drawDscan(); }
   else toast(`D-scan copied: ${m.data.ships} ships${m.data.onGridShips ? `, ${m.data.onGridShips} on grid` : ''}.`, m.data.onGridShips > 0);
 });
-api.intel.onAttack(a => { if (intelState.cfg && intelState.cfg.sound !== false && !quietNow('attack')) { beep(); setTimeout(beep, 250); } say(`${a.who.split(' ')[0]} under attack${a.player ? ' by ' + a.attacker.replace(/\[.*$/, '') : ''}`, 'attack'); });
+api.intel.onAttack(a => { if (pilotMuted(a.who)) return; if (intelState.cfg && intelState.cfg.sound !== false && !quietNow('attack')) { beep(); setTimeout(beep, 250); } say(`${a.who.split(' ')[0]} under attack${a.player ? ' by ' + a.attacker.replace(/\[.*$/, '') : ''}`, 'attack'); });
 api.intel.onCombat(c => { intelState.combat = c; if (state.view === 'tools' && state.toolsTab === 't-combat') drawCombat(); });
 
 async function tIntel() {

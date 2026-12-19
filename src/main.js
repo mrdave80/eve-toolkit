@@ -438,7 +438,8 @@ async function checkUndercuts() {
   lastUndercut = Date.now();
   const list = await tradetools.myOrders().catch(() => []);
   lastOrderList = list;
-  const beaten = list.filter(o => o.check && o.check.beaten && !seen(data, `uc:${o.order_id}:${o.check.best}`));
+  // Orders of pilots set to No alerts are left out (still marked seen, so they don't come back later).
+  const beaten = list.filter(o => o.check && o.check.beaten && !seen(data, `uc:${o.order_id}:${o.check.best}`) && !pilotalerts.quiet(o.charId || pilotalerts.idFor(o.charName)));
   if (beaten.length === 1) notify(beaten[0].charName, `${beaten[0].is_buy_order ? 'Outbid' : 'Undercut'} on ${beaten[0].typeName} by ${Math.round(beaten[0].check.by).toLocaleString('en-AU')} ISK`, 'market', beaten[0].charName);
   else if (beaten.length > 1) notify('Market', `${beaten.length} of your orders were undercut or outbid.`, 'market');
 }
@@ -1004,7 +1005,7 @@ handle('nav:pilotLocations', async () => {
 
 // ================= Intel =================
 
-minesites.setPositions(() => intel.positions(), (a, b, max) => intel._jumpsBetween(a, b, max));
+minesites.setPositions(() => intel.positions().filter(p => intel.alertable(p.pilot)), (a, b, max) => intel._jumpsBetween(a, b, max));
 minesites.setNotifier((title, body, x) => { sendWin('mine:new', x); if (store.get().settings.notifications !== false) notify(title, body, 'intel', x && x.nearPilot ? x.nearPilot : 0); });
 // Wormhole collapses from the game log, while the wormhole mapper is tracking pilots
 intel.setGameLogWanted(() => wormhole.status().active);
@@ -1038,7 +1039,7 @@ intel.setListener((ch, data) => {
   if (ch === 'intel:spike' && canNotify) {
     const hs = data.zone === 'hs';
     notify(hs ? `Possible ganking in ${data.system}` : `Kill spike in ${data.system}`,
-      `${data.shipKills} ships destroyed there in the last hour, ${data.near.jumps} jump${data.near.jumps === 1 ? '' : 's'} from ${data.near.pilot}.${hs ? ' Watch for gank fleets on gates and undocks.' : ''}`, 'intel');
+      `${data.shipKills} ships destroyed there in the last hour, ${data.near.jumps} jump${data.near.jumps === 1 ? '' : 's'} from ${data.near.pilot}.${hs ? ' Watch for gank fleets on gates and undocks.' : ''}`, 'intel', data.near.pilot);
   }
 });
 handle('intel:config', () => ({ ...intel.cfg(), root: intel.logsRoot(), channelsSeen: intel.channelsSeen() }));
@@ -1140,6 +1141,25 @@ handle('ui:pilots', async () => {
   }
   return out.sort((a, b) => (b.online - a.online) || (b.canWaypoint - a.canWaypoint));
 });
+// ================= Achievements: visited systems and tours =================
+const visits = require('./visits');
+const achievements = require('./achievements');
+handle('ach:progress', who => achievements.progress(String(who || '*')));
+handle('ach:scan', async full => visits.scan({ recentOnly: !full, onProgress: p => sendWin('ach:scanProgress', p) }));
+handle('ach:mark', (who, systemId, on) => { visits.mark(String(who), Number(systemId), !!on); return achievements.progress(String(who)); });
+handle('ach:targets', (key, who) => achievements.targetsFor(String(key), String(who || '*')).map(id => { const s = sde.system(id); return { id, name: s.name, region: s.region, security: s.security }; }));
+handle('ach:tour', o => achievements.planTour({ ...(o || {}), from: Number(o && o.from) || (o && o.from), who: String((o && o.who) || '*') }));
+/** Where each pilot is now (ESI), for starting a tour. */
+handle('ach:locations', async () => {
+  const out = [];
+  for (const c of store.get().characters.filter(x => !x.needsReauth)) {
+    const r = await esi.get(`/characters/${c.id}/location/`, c.id).catch(() => null);
+    if (r && r.solar_system_id) { const s = sde.system(r.solar_system_id); visits.record(c.name, r.solar_system_id); out.push({ id: c.id, name: c.name, systemId: r.solar_system_id, system: s ? s.name : String(r.solar_system_id), security: s ? s.security : null }); }
+  }
+  visits.flush();
+  return out;
+});
+setTimeout(() => { try { visits.start(); } catch {} }, 20000);
 handle('ui:waypoints', async (charId, systemIds) => {
   const c = uiPilot(charId, 'esi-ui.write_waypoint.v1');
   const ids = (Array.isArray(systemIds) ? systemIds : []).map(Number).filter(Number.isInteger).slice(0, 60);
@@ -1464,6 +1484,18 @@ handle('esi:skillInfo', async (charId, typeId) => {
 // ================= Corp / alliance mode =================
 
 const directors = () => store.get().characters.filter(c => !c.needsReauth && auth.CORP_SCOPES.some(s => (c.scopes || []).includes(s)));
+/** Who a corp alert (structures, moon chunks) counts as: the director if their alerts are on, otherwise any pilot
+ *  in the same corp with alerts on. When every pilot in that corp is set to No alerts, it stays in the inbox only. */
+async function corpAlertPilot(dir) {
+  if (!pilotalerts.quiet(dir.id)) return dir.id;
+  const mine = await corp.corpOf(dir.id).catch(() => null);
+  if (!mine) return dir.id;
+  for (const c of store.get().characters.filter(x => x.id !== dir.id && !pilotalerts.quiet(x.id))) {
+    const o = await corp.corpOf(c.id).catch(() => null);
+    if (o && o.corporationId === mine.corporationId) return c.id;
+  }
+  return dir.id;
+}
 
 handle('corp:directors', async () => {
   const out = [];
@@ -1590,7 +1622,7 @@ async function corpBackground() {
         for (const n of notes.filter(x => x.alert && Date.parse(x.timestamp) > startedAt - 3600000)) {
           if (!once('note:' + n.id)) continue;
           await discord.postWebhook('structures', { title: `⚠ ${n.typeLabel}`, fields: [{ name: 'System', value: n.system }, { name: 'Structure', value: n.structureType }, { name: 'Timer ends', value: n.timerEnd ? `<t:${Math.floor(Date.parse(n.timerEnd) / 1000)}:F>` : '' }], footer: `Seen by ${dir.name}` }).catch(() => {});
-          if (Notification.isSupported() && store.get().settings.notifications) notify(dir.name, `${n.typeLabel}${n.system ? ' in ' + n.system : ''}`, 'structures', 0);  // corp alert, not about the director pilot
+          if (Notification.isSupported() && store.get().settings.notifications) notify(dir.name, `${n.typeLabel}${n.system ? ' in ' + n.system : ''}`, 'structures', await corpAlertPilot(dir));
         }
       } catch { /* missing scope or role */ }
       try {
@@ -1611,10 +1643,10 @@ async function corpBackground() {
           const t = Date.parse(e.arrival) - Date.now();
           const where = e.moon || e.structure || 'a moon';
           if (t > 0 && t < 60 * 60000 && once(`chunk-soon:${e.structureId}:${e.arrival}`)) {
-            notify('Moon chunk in ' + Math.round(t / 60000) + ' min', where, 'structures');
+            notify('Moon chunk in ' + Math.round(t / 60000) + ' min', where, 'structures', await corpAlertPilot(dir));
             await discord.postWebhook('structures', { title: `🌑 Moon chunk arrives in ${Math.round(t / 60000)} min`, color: 0x4fd1c5, fields: [{ name: 'Moon', value: where }, { name: 'Refinery', value: e.structure || '' }, { name: 'Arrives', value: `<t:${Math.floor(Date.parse(e.arrival) / 1000)}:F>` }] }).catch(() => {});
           } else if (t <= 0 && t > -6 * 3600000 && once(`chunk-ready:${e.structureId}:${e.arrival}`)) {
-            notify('Moon chunk ready', `${where}: fire the laser before ${new Date(e.decay).toISOString().slice(11, 16)} EVE or it breaks by itself`, 'structures');
+            notify('Moon chunk ready', `${where}: fire the laser before ${new Date(e.decay).toISOString().slice(11, 16)} EVE or it breaks by itself`, 'structures', await corpAlertPilot(dir));
           }
         }
       } catch { /* missing role or scope */ }
@@ -1667,7 +1699,7 @@ app.whenReady().then(() => {
   setTimeout(() => overlay.restore(), 1500);
   pve.start((ch, run) => {
     sendWin(ch, run); overlay.send(ch, run);
-    if (ch === 'abyss:end') notify(run.died ? 'Abyss run: ship lost' : `Abyss run finished: ${run.minutes} min`, run.died ? `${run.charName} came back in a capsule.` : `${run.charName}: paste your loot in EVE Toolkit (Finance → Ratting & Abyss) to value the run.`);
+    if (ch === 'abyss:end') notify(run.died ? 'Abyss run: ship lost' : `Abyss run finished: ${run.minutes} min`, run.died ? `${run.charName} came back in a capsule.` : `${run.charName}: paste your loot in EVE Toolkit (Finance → Ratting & Abyss) to value the run.`, 'general', run.charName);
   });
   createWindow();
   createTray();

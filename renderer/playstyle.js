@@ -16,7 +16,7 @@ const PLAYSTYLES = [
   ['alts', 'Alts and skill farms', 'Injectors, character value', ['t-farm', 't-charval'], []]
 ];
 // Always shown, whatever you play
-const CORE_TOOLS = ['t-market', 't-appraisal', 't-items', 't-prices', 't-assets', 't-route', 't-pilot', 't-sysintel', 't-fit', 't-fitlib', 't-train', 't-skillbuy', 't-compare', 't-eveset', 't-networth', 't-income'];
+const CORE_TOOLS = ['t-market', 't-appraisal', 't-items', 't-prices', 't-assets', 't-route', 't-achieve', 't-pilot', 't-sysintel', 't-fit', 't-fitlib', 't-train', 't-skillbuy', 't-compare', 't-eveset', 't-networth', 't-income'];
 const CORE_VIEWS = ['dashboard', 'trainingAll', 'mailAll', 'contractsAll', 'notesAll', 'tools', 'daily', 'settings', 'help', 'about'];
 
 function playstyle() { try { return JSON.parse(localStorage.getItem('playstyle') || 'null'); } catch { return null; } }
